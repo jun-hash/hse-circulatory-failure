@@ -1,7 +1,11 @@
-"""Phase 1 보조: 모든 itemid의 테이블별 기록 수와 stay 커버리지 (d_items 검색의 기초 표)."""
+"""Task 1 (Phase 1 보조): 모든 itemid의 테이블별 기록 수와 stay 커버리지 (d_items 검색의 기초 표).
+
+실행: 레포 루트에서 `uv run python scripts/item_coverage.py` → output/cache/item_coverage.parquet
+(pipeline.run_preprocessing()도 같은 표를 캐시가 없을 때 만든다.)
+"""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-import numpy as np, pandas as pd, pyarrow.parquet as pq
+import pandas as pd, pyarrow.parquet as pq
 from src import io
 
 T = io.load_tables("dataset")

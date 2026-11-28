@@ -1,6 +1,10 @@
-"""EVENTS 정제 (스펙 §5 S3). 값은 지우되 단계별 행·값 수를 waterfall로 남긴다.
+"""Task 1 EVENTS 정제 (스펙 §5 S3). 값은 지우되 단계별 행·값 수를 waterfall로 남긴다.
 
-규칙 값은 config/refining.yaml 과 concept_map.yaml(bounds, 단위)에만 있다.
+- 입력: events.build_events() 결과, config/refining.yaml, ConceptMap(bounds, 단위), static (입원·ICU 시각)
+- 출력: (정제된 EVENTS, waterfall 표) → output/cache/events_refined.parquet, output/eda/refining_waterfall.csv
+- 규칙 값은 config/refining.yaml 과 concept_map.yaml에만 있다. 이상한 측정값은 행을 지우지 않고 값만 결측으로 둔다.
+- 단계: 1 ICU 밖 기록 → 2 시각 미상·order → 3 시간 오류 → 4 값 파싱 → 5 단위 변환 → 6 생리 범위 outlier
+  → 7 input 음수·rate 상한 → 8 중복·혈압 불일치 → 9 값이 남지 않은 행 제거
 """
 from __future__ import annotations
 
@@ -11,25 +15,30 @@ from .concept_mapping import ConceptMap
 
 
 class Waterfall:
+    """정제 단계별로 concept마다 영향받은 행 수를 기록한다 (effect = rows_dropped / values_set_missing)."""
+
     def __init__(self, events: pd.DataFrame):
         self.rows = []
         self._log("0_extracted", "rows", events, None)
 
-    def _log(self, step: str, kind: str, frame: pd.DataFrame, mask: pd.Series | None):
+    def _log(self, step: str, kind: str, frame: pd.DataFrame, mask: pd.Series | None) -> None:
         counts = (frame.concept.value_counts() if mask is None else frame.loc[mask, "concept"].value_counts())
         for concept, n in counts.items():
             self.rows.append({"step": step, "effect": kind, "concept": concept, "n": int(n)})
 
     def drop(self, step: str, frame: pd.DataFrame, mask: pd.Series) -> pd.DataFrame:
+        """mask 행을 지우고 기록한다."""
         self._log(step, "rows_dropped", frame, mask)
         return frame.loc[~mask]
 
     def null(self, step: str, frame: pd.DataFrame, mask: pd.Series) -> pd.DataFrame:
+        """mask 행의 value를 결측으로 바꾸고 기록한다 (행은 남긴다)."""
         self._log(step, "values_set_missing", frame, mask)
         frame.loc[mask, "value"] = np.nan
         return frame
 
     def table(self, final: pd.DataFrame) -> pd.DataFrame:
+        """최종 행 수를 더해 waterfall 표를 만든다 (n = 0인 줄은 뺀다)."""
         self._log("9_final", "rows", final, None)
         out = pd.DataFrame(self.rows)
         return out[out.n > 0].reset_index(drop=True)
@@ -37,6 +46,7 @@ class Waterfall:
 
 def refine_events(events: pd.DataFrame, refining_cfg: dict, cmap: ConceptMap,
                   static: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """모듈 docstring의 1–9단계를 순서대로 적용한다. 반환: (정제된 EVENTS, waterfall 표)."""
     ev = events.copy()
     ev["raw_value"] = ev.value
     wf = Waterfall(ev)
@@ -56,7 +66,6 @@ def refine_events(events: pd.DataFrame, refining_cfg: dict, cmap: ConceptMap,
     adm = static[["stay_id", "admittime", "dischtime", "intime", "outtime"]].copy()
     adm["stay_id"] = adm.stay_id.astype("Int64")
     ev = ev.merge(adm, on="stay_id", how="left")
-    end = ev.end_time.fillna(ev.event_time)
     outside_adm = (ev.event_time < ev.admittime) | (ev.event_time > ev.dischtime)
     ev = wf.drop("3b_outside_admission", ev, outside_adm)
     end = ev.end_time.fillna(ev.event_time)

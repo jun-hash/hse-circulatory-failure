@@ -1,15 +1,22 @@
-"""Task 1: concept 후보표, 코호트 표, 변수 통계, 측정 간격, 정제 waterfall, 라벨 분포 그림."""
+"""Task 1 EDA 실행: concept 후보표, 코호트 표, 변수 통계, 측정 간격, 정제 waterfall, 라벨 분포 그림.
+
+- 입력: pipeline.run_preprocessing() 결과 (tables, cmap, refined, grid, labels, splits)
+- 출력: output/concept_candidates.csv, output/eda/{measurement_intervals,cohort_table,variable_stats}.csv,
+  output/figures/{eda_*,label_onset_and_prevalence}.png
+- 표·그림 함수는 src/eda.py에 있다. 이 모듈은 순서대로 부르고 저장만 한다.
+"""
 from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from .. import eda, io
+from ..preprocessing.concept_mapping import ConceptMap
 
 
 def measurement_intervals(refined: pd.DataFrame) -> pd.DataFrame:
+    """concept별 같은 stay 안 연속 측정 간격(시간)의 중앙값·p75·p90 (ffill 상한과 MAP carry의 근거)."""
     e = refined[(refined.record_kind == "measurement") & refined.value.notna()][["stay_id", "concept", "event_time"]]
     rows = []
     for c, g in e.groupby("concept", observed=True):
@@ -20,7 +27,9 @@ def measurement_intervals(refined: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).round(2)
 
 
-def run(tables, cmap, refined, grid, labels, splits_frame, out: Path, coverage: pd.DataFrame | None = None) -> dict:
+def run(tables: dict[str, pd.DataFrame], cmap: ConceptMap, refined: pd.DataFrame, grid: pd.DataFrame,
+        labels: pd.DataFrame, splits_frame: pd.DataFrame, out: Path, coverage: pd.DataFrame | None = None) -> dict:
+    """Task 1 EDA 표와 그림을 만들고 저장한다. 반환 키: cohort, variable_stats, intervals, figures."""
     out = Path(out)
     intervals = measurement_intervals(refined); io.save_frame(intervals, out / "eda/measurement_intervals.csv")
     if coverage is not None:

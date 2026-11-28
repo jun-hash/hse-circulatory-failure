@@ -1,8 +1,14 @@
-"""Task 2 DL 모델: LSTM(circEWS) · GRU-D · Transformer. 구조는 실습 neural_models.py(원 논문 이식) 그대로."""
+"""Task 2 DL 모델: LSTM(circEWS) · GRU-D · Transformer. 구조는 실습 neural_models.py(원 논문 이식) 그대로.
+
+- 입력: PredictionData의 12시간 시퀀스(값 + mask + 경과시간) + static
+- 학습 루프만 새로 썼다: AdamW, BCE, gradient clip 1.0, validation AUPRC 조기 종료. seed 383, MPS 우선.
+- 호출: tasks/task2_prediction.fit_neural() (별도 프로세스, lightgbm import 금지)
+"""
 from __future__ import annotations
 
 import time
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 import torch
@@ -15,6 +21,7 @@ SEED = 383
 
 
 def device() -> torch.device:
+    """Apple MPS가 있으면 MPS, 없으면 CPU."""
     return torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
 
 
@@ -39,7 +46,8 @@ class SequenceBatcher:
         self.rows, self.lengths = aligned, lengths
         self.F, self.S = data.seq_values.shape[1], data.static_values.shape[1]
 
-    def batch(self, idx: np.ndarray, dev):
+    def batch(self, idx: np.ndarray, dev: torch.device) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """예측 시점 idx의 (values, masks, deltas, lengths) 텐서. static은 매 step에 붙인다."""
         r = self.rows[idx]
         valid = r >= 0
         rr = np.where(valid, r, 0)
@@ -54,7 +62,8 @@ class SequenceBatcher:
         return t(values), t(masks), t(deltas), torch.from_numpy(self.lengths[idx].astype(np.int64)).to(dev)
 
 
-def make_model(kind: str, F: int, S: int, steps: int):
+def make_model(kind: str, F: int, S: int, steps: int) -> torch.nn.Module:
+    """kind = lstm | grud | transformer. F = 동적 변수 수, S = static 변수 수, steps = 시퀀스 길이."""
     s = DL_SETTINGS[kind]
     if kind == "lstm":
         return CircEWSLSTM(F + S, F, s, observation_features=True)
@@ -66,11 +75,14 @@ def make_model(kind: str, F: int, S: int, steps: int):
 
 
 class NeuralModel:
-    def __init__(self, kind: str, batch_size=512, lr=3e-4, weight_decay=1e-4, max_epochs=8, patience=2):
+    """DL 모델 하나의 학습·예측·저장. 모델별 lr은 DL_SETTINGS에 있으면 그 값을 쓴다."""
+
+    def __init__(self, kind: str, batch_size: int = 512, lr: float = 3e-4, weight_decay: float = 1e-4,
+                 max_epochs: int = 8, patience: int = 2):
         self.kind, self.batch_size, self.lr, self.max_epochs, self.patience = kind, batch_size, lr, max_epochs, patience
         self.weight_decay = weight_decay
 
-    def _predict_idx(self, batcher, idx, dev):
+    def _predict_idx(self, batcher: SequenceBatcher, idx: np.ndarray, dev: torch.device) -> np.ndarray:
         self.model.eval()
         out = []
         with torch.no_grad():
@@ -79,7 +91,8 @@ class NeuralModel:
                 out.append(torch.sigmoid(self.model(v, m, d, l)).float().cpu().numpy())
         return np.concatenate(out)
 
-    def fit(self, data: PredictionData, tr: np.ndarray, va: np.ndarray, log=print):
+    def fit(self, data: PredictionData, tr: np.ndarray, va: np.ndarray, log: Callable[[str], None] = print) -> "NeuralModel":
+        """tr로 학습, epoch마다 va AUPRC를 보고 가장 좋았던 가중치로 되돌린다 (patience epoch 개선 없으면 멈춤)."""
         torch.manual_seed(SEED)
         rng = np.random.default_rng(SEED)
         dev = device()
@@ -121,9 +134,11 @@ class NeuralModel:
         self.dev = dev
         return self
 
-    def predict_idx(self, idx):
+    def predict_idx(self, idx: np.ndarray) -> np.ndarray:
+        """예측 시점 idx의 양성 확률."""
         return self._predict_idx(self.batcher, idx, self.dev)
 
-    def save(self, path: Path):
+    def save(self, path: Path) -> None:
+        """가중치와 설정을 .pt로 저장."""
         path.parent.mkdir(parents=True, exist_ok=True)
         torch.save({"kind": self.kind, "state": self.model.state_dict(), "settings": DL_SETTINGS[self.kind]}, path)

@@ -1,6 +1,10 @@
-"""Circulatory failure 상태 판정과 라벨 (스펙 §2.2–2.3, §5 S6, §6 C6).
+"""Task 1 라벨: circulatory failure 상태 판정과 예측 라벨 (스펙 §2.2–2.3, §5 S6, §6 C6).
 
 Hyland et al. 2020 (Nat Med) Methods를 1시간 grid로 옮겼다.
+- 입력: grid, 정제된 EVENTS(라벨용 lactate 보간), config/labeling.yaml, static(outtime)
+- 출력: states(lbl_* track + cf_state), labels(first_onset, eligible, label, label_reason)
+  → output/cache/{states,labels}.parquet, output/eda/label_summary.csv
+- 정의: lactate ≥ 2 mmol/L 이면서 (MAP ≤ 65 mmHg 또는 승압제·강심제 ≥ 30분/시간).
 - label track(lbl_*)은 라벨에만 쓴다. lactate 보간은 미래 측정을 쓰므로 feature로 넘기지 않는다 (L4).
 - 상태 3가지: 1 = CF, 0 = 정상, NA = 판단 불가(데이터 없음 또는 부분 충족).
 - 첫 onset만 쓴다. onset 이후 시점은 예측 대상이 아니다 (L5).
@@ -16,7 +20,7 @@ TARGET = "circulatory_failure"
 
 
 class LeakageError(RuntimeError):
-    pass
+    """예측 시점이 onset 이후이거나, 금지된 열이 모델 입력에 들어갔을 때."""
 
 
 def interpolate_lactate_for_labels(grid: pd.DataFrame, events: pd.DataFrame, cfg: Mapping) -> np.ndarray:
@@ -68,6 +72,10 @@ def interpolate_lactate_for_labels(grid: pd.DataFrame, events: pd.DataFrame, cfg
 
 
 def annotate_states(grid: pd.DataFrame, events: pd.DataFrame, cfg: Mapping) -> pd.DataFrame:
+    """칸마다 CF 상태(cf_state: 1 = CF, 0 = 정상, NA = 판단 불가)와 라벨 전용 track(lbl_lactate, lbl_map, lbl_vaso).
+
+    cfg는 labeling.yaml 전체. states = 2면 기준 미충족을 정상으로(주 분석), 3이면 Hyland 원문(부분 충족 = NA).
+    """
     c = cfg["circulatory_failure"]
     states = grid[["subject_id", "hadm_id", "stay_id", "bin", "timestamp", "hours_in_stay"]].copy()
     states["lbl_lactate"] = interpolate_lactate_for_labels(grid, events, c)
@@ -94,6 +102,13 @@ def annotate_states(grid: pd.DataFrame, events: pd.DataFrame, cfg: Mapping) -> p
 
 
 def build_labels(states: pd.DataFrame, static: pd.DataFrame, cfg: Mapping) -> pd.DataFrame:
+    """첫 onset 기준 예측 라벨.
+
+    - eligible: 현재 상태 정상(0), 첫 onset 이전, 입실 후 min_hours_in_stay 이상
+    - label 1: 첫 onset이 (t, t + horizon]에 있음. label 0: 아니고 t + horizon까지 ICU에 있음. 나머지 NA
+    - label_reason: 각 칸이 왜 그 상태인지 (positive, negative, after_onset, unknown_state, ...)
+    - eligible 시점이 onset 이후면 LeakageError
+    """
     horizon = pd.Timedelta(hours=cfg["horizon_hours"])
     lab = states[["subject_id", "hadm_id", "stay_id", "timestamp", "hours_in_stay", "cf_state"]].copy()
     onset = lab[lab.cf_state == 1].groupby("stay_id").timestamp.min().rename("first_onset")
@@ -130,6 +145,7 @@ def build_labels(states: pd.DataFrame, static: pd.DataFrame, cfg: Mapping) -> pd
 
 
 def label_summary(labels: pd.DataFrame, splits: pd.DataFrame) -> pd.DataFrame:
+    """split별(all, train, validation, test) 예측 시점 수, 양성 비율, onset이 있는 stay 비율."""
     lab = labels.merge(splits, on="subject_id")
     rows = []
     for name, g in [("all", lab)] + list(lab.groupby("split")):

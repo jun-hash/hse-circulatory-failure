@@ -1,9 +1,20 @@
-"""Task 2 실행: 5개 모델 학습 → test 평가(CI) → alarm · calibration · subgroup · 해석 → 표와 그림."""
+"""Task 2 예측 실행: 5개 모델 학습 → test 평가(CI) → alarm · calibration · subgroup · 해석 → 표와 그림.
+
+- 입력: output/cache/{grid,labels,states}.parquet, dataset/static.parquet, output/splits/patient_splits.csv
+- 학습 (lightgbm과 torch는 libomp 충돌 때문에 별도 프로세스):
+  - fit_tabular(): LR · LightGBM · lactate 제외 LightGBM → output/cache/pred_tabular.parquet, SHAP, 계수
+  - fit_neural():  LSTM · GRU-D · Transformer → output/cache/pred_neural.parquet, 학습 기록
+- 평가 run(): output/prediction/*.csv, output/figures/pred_*.png
+- 임계값·보정기는 validation, 지표는 test. CI는 환자 단위 bootstrap.
+"""
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import time
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -12,12 +23,14 @@ from sklearn.metrics import precision_recall_curve, roc_curve
 
 from .. import viz
 from ..modeling import evaluation as ev
-from ..modeling.inputs import prepare_prediction_inputs
+from ..modeling.inputs import PredictionData, prepare_prediction_inputs
 
+Log = Callable[[str], None]
 MODELS = ["logistic", "lightgbm", "lstm", "grud", "transformer"]
 
 
-def _load(out: Path):
+def _load(out: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """grid, labels, static, splits를 캐시·데이터 폴더에서 읽는다."""
     grid = pd.read_parquet(out / "cache/grid.parquet")
     labels = pd.read_parquet(out / "cache/labels.parquet")
     static = pd.read_parquet(out.parent / "dataset/static.parquet")
@@ -25,7 +38,7 @@ def _load(out: Path):
     return grid, labels, static, splits
 
 
-def fit_tabular(out: Path, log=print) -> None:
+def fit_tabular(out: Path, log: Log = print) -> None:
     """프로세스 A (torch 없음): LR · LightGBM 학습, SHAP 계산, 예측 저장."""
     from ..modeling.tabular import LightGBMModel, LogisticModel
     out = Path(out); pdir = out / "prediction"; pdir.mkdir(parents=True, exist_ok=True); (out / "models").mkdir(parents=True, exist_ok=True)
@@ -59,7 +72,7 @@ def fit_tabular(out: Path, log=print) -> None:
     json.dump({"logistic_C": lr.C, "lightgbm_best_iteration": gbm.model.best_iteration}, open(pdir / "tabular_info.json", "w"))
 
 
-def fit_neural(out: Path, log=print) -> None:
+def fit_neural(out: Path, log: Log = print) -> None:
     """프로세스 B (lightgbm 없음): LSTM · GRU-D · Transformer."""
     from ..modeling.neural import NeuralModel
     out = Path(out); pdir = out / "prediction"
@@ -79,8 +92,8 @@ def fit_neural(out: Path, log=print) -> None:
     pd.DataFrame(hist).to_csv(pdir / "dl_training_history.csv", index=False)
 
 
-def _subprocess(fn: str, out: Path, log):
-    import subprocess, sys
+def _subprocess(fn: str, out: Path, log: Log) -> None:
+    """fit_tabular / fit_neural을 새 파이썬 프로세스에서 실행하고 stdout을 log로 넘긴다 (libomp 충돌 회피)."""
     root = Path(__file__).resolve().parents[2]
     code = f"from src.tasks.task2_prediction import {fn}; {fn}(__import__('pathlib').Path({str(Path(out).resolve())!r}))"
     proc = subprocess.run([sys.executable, "-u", "-c", code], cwd=root, capture_output=True, text=True)
@@ -90,9 +103,12 @@ def _subprocess(fn: str, out: Path, log):
         raise RuntimeError(f"{fn} failed:\n{proc.stderr[-3000:]}")
 
 
-def run(out: Path, n_boot=1000, refit=True, log=print) -> dict:
-    """Task 2 전체. refit=False면 저장된 예측을 읽어 평가만 한다."""
-    out = Path(out); pdir, fdir = out / "prediction", out / "figures"
+def run(out: Path, n_boot: int = 1000, refit: bool = True, log: Log = print) -> dict:
+    """Task 2 전체. refit=False면 저장된 예측(output/cache/pred_*.parquet)을 읽어 평가만 한다.
+
+    반환 키: metrics, metrics_after_12h, metrics_by_state, alarms, calibration, subgroups, best
+    """
+    out = Path(out); pdir = out / "prediction"
     if refit or not (out / "cache/pred_tabular.parquet").exists():
         _subprocess("fit_tabular", out, log)
     if refit or not (out / "cache/pred_neural.parquet").exists():
@@ -106,6 +122,39 @@ def run(out: Path, n_boot=1000, refit=True, log=print) -> dict:
              "lstm": pn.lstm.to_numpy(), "grud": pn.grud.to_numpy(), "transformer": pn.transformer.to_numpy()}
     va, te = data.idx("validation"), data.idx("test")
     y = data.meta.label.to_numpy()
+    groups = data.meta.subject_id.to_numpy()
+
+    metrics, thresholds, alarm_rows = _test_metrics(data, preds, y, va, te, n_boot, log)
+    metrics.to_csv(pdir / "metrics.csv", index=False)
+    sens = _metrics_after_12h(data, preds, thresholds, y, te, n_boot)
+    pd.DataFrame(sens).to_csv(pdir / "metrics_after_12h.csv", index=False)
+    stratum = _current_state_stratum(out, data)
+    strat = _metrics_by_current_state(stratum, preds, thresholds, y, groups, te, n_boot)
+    pd.DataFrame(strat).to_csv(pdir / "metrics_by_current_state.csv", index=False)
+    if "lightgbm_no_lactate" in pt:
+        abl = _lactate_ablation(pt, preds, thresholds, stratum, y, groups, va, te, n_boot)
+        pd.DataFrame(abl).to_csv(pdir / "metrics_ablation_no_lactate.csv", index=False)
+        log("ablation: " + "; ".join(f"{d['subset']}/{d['model']} AUROC {d['auroc']:.3f} AUPRC {d['auprc']:.3f}" for d in abl))
+    log("by current state (lightgbm): " + "; ".join(f"{d['stratum']} n={d['n']} pos={d['positives']} AUROC {d.get('auroc', np.nan):.3f} AUPRC {d.get('auprc', np.nan):.3f}" for d in strat if d["model"] == "lightgbm"))
+    log("after-12h subset: " + ", ".join(f"{d['model']} AUROC {d['auroc']:.3f} AUPRC {d['auprc']:.3f}" for d in sens))
+    alarms = pd.DataFrame(alarm_rows); alarms.to_csv(pdir / "alarm_metrics.csv", index=False)
+    cal, curves = _calibration_tables(preds, y, va, te)
+    cal.to_csv(pdir / "calibration.csv", index=False)
+    curves.to_csv(pdir / "reliability_curves.csv", index=False)
+    best = metrics.sort_values("auprc", ascending=False).model.iloc[0]
+    sub = pd.concat([ev.subgroup_table(data.meta.iloc[te], static, preds[m][te], thresholds[m], m) for m in dict.fromkeys(["logistic", "lightgbm", best])])
+    sub.to_csv(pdir / "subgroup_metrics.csv", index=False)
+    json.dump({"thresholds": thresholds, "best_model_test_auprc": best, "n_train": int(len(data.idx("train"))), "n_val": int(len(va)),
+               "n_test": int(len(te))}, open(pdir / "run_info.json", "w"), indent=2)
+    _save_figures(out, data, grid, preds, thresholds, metrics, curves, cal, sub, alarms, y, te)
+    log(f"task2 evaluation complete ({time.time() - t0:.0f}s)")
+    return {"metrics": metrics, "metrics_after_12h": pd.DataFrame(sens), "metrics_by_state": pd.DataFrame(strat), "alarms": alarms, "calibration": cal, "subgroups": sub, "best": best}
+
+
+# ------------------------------------------------------------------ evaluation steps (run에서 순서대로 호출)
+def _test_metrics(data: PredictionData, preds: dict[str, np.ndarray], y: np.ndarray, va: np.ndarray, te: np.ndarray,
+                  n_boot: int, log: Log) -> tuple[pd.DataFrame, dict[str, float], list[dict]]:
+    """모델마다 validation F1 최대 임계값 → test 지표·calibration CI·alarm 지표 (모두 환자 bootstrap)."""
     rows, thresholds, alarm_rows = [], {}, []
     for k in MODELS:
         p = preds[k]
@@ -118,41 +167,57 @@ def run(out: Path, n_boot=1000, refit=True, log=print) -> dict:
     metrics = pd.DataFrame(rows)[["model", "auroc", "auroc_lo", "auroc_hi", "auprc", "auprc_lo", "auprc_hi", "recall", "recall_lo", "recall_hi",
                                   "precision", "precision_lo", "precision_hi", "threshold", "brier", "brier_lo", "brier_hi", "ece", "ece_lo", "ece_hi"]]
     metrics["test_positive_rate"] = y[te].mean(); metrics["n_test"] = len(te)
-    metrics.to_csv(pdir / "metrics.csv", index=False)
-    # 민감도: 입실 후 12h 이후 시점만 (onset 절반이 입실 5h 안이라 '입실 직후' 효과를 분리)
+    return metrics, thresholds, alarm_rows
+
+
+def _metrics_after_12h(data: PredictionData, preds: dict[str, np.ndarray], thresholds: dict[str, float], y: np.ndarray,
+                       te: np.ndarray, n_boot: int) -> list[dict]:
+    """민감도: 입실 후 12h 이후 시점만 (onset 절반이 입실 5h 안이라 '입실 직후' 효과를 분리)."""
     late = te[data.meta.hours_in_stay.to_numpy()[te] >= 12]
     sens = []
     for k in MODELS:
         r = ev.bootstrap_metrics(y[late], preds[k][late], data.meta.subject_id.to_numpy()[late], thresholds[k], n_boot=n_boot)
         sens.append({"model": k, "subset": "hours_in_stay >= 12", "n": len(late), "positives": int(y[late].sum()), **r})
-    pd.DataFrame(sens).to_csv(pdir / "metrics_after_12h.csv", index=False)
-    # 층화: 예측 시점의 현재 상태 (2-state에서 '정상'에는 기준 하나만 충족한 시간이 섞여 있음)
+    return sens
+
+
+def _current_state_stratum(out: Path, data: PredictionData) -> np.ndarray:
+    """예측 시점의 현재 상태 (2-state에서 '정상'에는 기준 하나만 충족한 시간이 섞여 있음)."""
     st = pd.read_parquet(out / "cache/states.parquet", columns=["stay_id", "timestamp", "lbl_lactate", "lbl_map", "lbl_vaso"])
     mm = data.meta[["stay_id", "timestamp"]].merge(st, on=["stay_id", "timestamp"], how="left")
     lac_hi = mm.lbl_lactate.to_numpy() >= 2
     hemo = (mm.lbl_map.to_numpy() <= 65) | (mm.lbl_vaso.to_numpy() == 1)
     fully = (mm.lbl_lactate.to_numpy() < 2) & (mm.lbl_map.to_numpy() > 65) & (mm.lbl_vaso.to_numpy() == 0)
-    stratum = np.select([lac_hi, hemo, fully], ["lactate ≥ 2 only", "MAP ≤ 65 or vasopressor only", "fully normal"], "partly unmeasured")
+    return np.select([lac_hi, hemo, fully], ["lactate ≥ 2 only", "MAP ≤ 65 or vasopressor only", "fully normal"], "partly unmeasured")
+
+
+def _metrics_by_current_state(stratum: np.ndarray, preds: dict[str, np.ndarray], thresholds: dict[str, float], y: np.ndarray,
+                              groups: np.ndarray, te: np.ndarray, n_boot: int) -> list[dict]:
+    """현재 상태 층별 test 지표 (양성 10개 이상인 층만 지표 계산)."""
     strat = []
     for name in ["fully normal", "lactate ≥ 2 only", "MAP ≤ 65 or vasopressor only", "partly unmeasured"]:
         idx = te[stratum[te] == name]
         for k in MODELS:
             row = {"stratum": name, "model": k, "n": len(idx), "positives": int(y[idx].sum()), "positive_rate": float(y[idx].mean()) if len(idx) else np.nan}
             if y[idx].sum() >= 10:
-                row.update(ev.bootstrap_metrics(y[idx], preds[k][idx], data.meta.subject_id.to_numpy()[idx], thresholds[k], n_boot=n_boot))
+                row.update(ev.bootstrap_metrics(y[idx], preds[k][idx], groups[idx], thresholds[k], n_boot=n_boot))
             strat.append(row)
-    pd.DataFrame(strat).to_csv(pdir / "metrics_by_current_state.csv", index=False)
-    if "lightgbm_no_lactate" in pt:
-        p_nl = pt.lightgbm_no_lactate.to_numpy(); thr_nl = ev.select_threshold(y[va], p_nl[va])
-        abl = []
-        for name, idx in [("all test hours", te), ("fully normal", te[stratum[te] == "fully normal"]), ("lactate ≥ 2 only", te[stratum[te] == "lactate ≥ 2 only"])]:
-            for k, pp, th in [("lightgbm", preds["lightgbm"], thresholds["lightgbm"]), ("lightgbm_no_lactate", p_nl, thr_nl)]:
-                abl.append({"subset": name, "model": k, **ev.bootstrap_metrics(y[idx], pp[idx], data.meta.subject_id.to_numpy()[idx], th, n_boot=n_boot)})
-        pd.DataFrame(abl).to_csv(pdir / "metrics_ablation_no_lactate.csv", index=False)
-        log("ablation: " + "; ".join(f"{d['subset']}/{d['model']} AUROC {d['auroc']:.3f} AUPRC {d['auprc']:.3f}" for d in abl))
-    log("by current state (lightgbm): " + "; ".join(f"{d['stratum']} n={d['n']} pos={d['positives']} AUROC {d.get('auroc', np.nan):.3f} AUPRC {d.get('auprc', np.nan):.3f}" for d in strat if d["model"] == "lightgbm"))
-    log("after-12h subset: " + ", ".join(f"{d['model']} AUROC {d['auroc']:.3f} AUPRC {d['auprc']:.3f}" for d in sens))
-    alarms = pd.DataFrame(alarm_rows); alarms.to_csv(pdir / "alarm_metrics.csv", index=False)
+    return strat
+
+
+def _lactate_ablation(pt: pd.DataFrame, preds: dict[str, np.ndarray], thresholds: dict[str, float], stratum: np.ndarray,
+                      y: np.ndarray, groups: np.ndarray, va: np.ndarray, te: np.ndarray, n_boot: int) -> list[dict]:
+    """절제 실험: LightGBM 전체 feature vs lactate feature를 뺀 LightGBM (전체, 완전 정상, lactate ≥ 2만)."""
+    p_nl = pt.lightgbm_no_lactate.to_numpy(); thr_nl = ev.select_threshold(y[va], p_nl[va])
+    abl = []
+    for name, idx in [("all test hours", te), ("fully normal", te[stratum[te] == "fully normal"]), ("lactate ≥ 2 only", te[stratum[te] == "lactate ≥ 2 only"])]:
+        for k, pp, th in [("lightgbm", preds["lightgbm"], thresholds["lightgbm"]), ("lightgbm_no_lactate", p_nl, thr_nl)]:
+            abl.append({"subset": name, "model": k, **ev.bootstrap_metrics(y[idx], pp[idx], groups[idx], th, n_boot=n_boot)})
+    return abl
+
+
+def _calibration_tables(preds: dict[str, np.ndarray], y: np.ndarray, va: np.ndarray, te: np.ndarray) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """모델 × (raw, Platt, isotonic)의 test Brier·ECE와 reliability curve. 보정기는 validation으로 fit."""
     cal_rows, curves = [], []
     for k in MODELS:
         p = preds[k]
@@ -161,13 +226,14 @@ def run(out: Path, n_boot=1000, refit=True, log=print) -> dict:
             cal_rows.append({"model": k, "method": method, "brier": float(np.mean((q - y[te]) ** 2)), "ece": ev.expected_calibration_error(y[te], q),
                              "mean_pred": float(q.mean()), "observed": float(y[te].mean())})
             c = ev.reliability_curve(y[te], q); c["model"], c["method"] = k, method; curves.append(c)
-    cal = pd.DataFrame(cal_rows); cal.to_csv(pdir / "calibration.csv", index=False)
-    curves = pd.concat(curves); curves.to_csv(pdir / "reliability_curves.csv", index=False)
-    best = metrics.sort_values("auprc", ascending=False).model.iloc[0]
-    sub = pd.concat([ev.subgroup_table(data.meta.iloc[te], static, preds[m][te], thresholds[m], m) for m in dict.fromkeys(["logistic", "lightgbm", best])])
-    sub.to_csv(pdir / "subgroup_metrics.csv", index=False)
-    json.dump({"thresholds": thresholds, "best_model_test_auprc": best, "n_train": int(len(data.idx("train"))), "n_val": int(len(va)),
-               "n_test": int(len(te))}, open(pdir / "run_info.json", "w"), indent=2)
+    return pd.DataFrame(cal_rows), pd.concat(curves)
+
+
+def _save_figures(out: Path, data: PredictionData, grid: pd.DataFrame, preds: dict[str, np.ndarray], thresholds: dict[str, float],
+                  metrics: pd.DataFrame, curves: pd.DataFrame, cal: pd.DataFrame, sub: pd.DataFrame, alarms: pd.DataFrame,
+                  y: np.ndarray, te: np.ndarray) -> None:
+    """output/figures/pred_*.png 9개를 그린다. SHAP·계수·학습 기록은 fit 단계에서 저장한 파일을 읽는다."""
+    pdir, fdir = out / "prediction", out / "figures"
     shap_df, Xte = pd.read_parquet(out / "cache/shap_test.parquet"), pd.read_parquet(out / "cache/X_test.parquet")
     imp = pd.read_csv(pdir / "lightgbm_shap_importance.csv"); coef = pd.read_csv(pdir / "logistic_coefficients.csv")
     fig_roc_pr(y[te], {k: preds[k][te] for k in MODELS}, metrics, fdir / "pred_roc_pr.png")
@@ -179,15 +245,11 @@ def run(out: Path, n_boot=1000, refit=True, log=print) -> dict:
     fig_patient_timeline(data, preds["lightgbm"], thresholds["lightgbm"], shap_df, te, grid, fdir / "pred_patient_timeline.png")
     fig_alarms(alarms, fdir / "pred_alarm_tradeoff.png", data, preds, te, y)
     hist = pd.read_csv(pdir / "dl_training_history.csv"); fig_learning(hist, fdir / "pred_dl_learning_curves.png")
-    log(f"task2 evaluation complete ({time.time() - t0:.0f}s)")
-    return {"metrics": metrics, "metrics_after_12h": pd.DataFrame(sens), "metrics_by_state": pd.DataFrame(strat), "alarms": alarms, "calibration": cal, "subgroups": sub, "best": best}
 
 
 # ------------------------------------------------------------------ figures
-PRETTY_FEAT = None
-
-
 def pretty(feature: str) -> str:
+    """feature 이름("lactate__max") → 그림용 영어 이름("Lactate · 12h max")."""
     from ..eda import PRETTY
     base, _, stat = feature.partition("__")
     extra = {"vasoactive_minutes": "Vasoactive minutes/h", "hours_in_stay": "Hours since ICU admission",
@@ -201,7 +263,7 @@ def pretty(feature: str) -> str:
     return f"{name} · {stat_map.get(stat, stat)}" if stat else name
 
 
-def fig_roc_pr(y, preds, metrics, path):
+def fig_roc_pr(y: np.ndarray, preds: dict[str, np.ndarray], metrics: pd.DataFrame, path: Path) -> Path:
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
     m = metrics.set_index("model")
     for k, p in preds.items():
@@ -220,7 +282,7 @@ def fig_roc_pr(y, preds, metrics, path):
     return viz.save(fig, path)
 
 
-def fig_metric_ci(metrics, path):
+def fig_metric_ci(metrics: pd.DataFrame, path: Path) -> Path:
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.6), sharey=True)
     order = metrics.model.tolist()[::-1]
     for ax, k, title in zip(axes, ["auroc", "auprc", "recall", "precision"], ["AUROC", "AUPRC", "Recall", "Precision"]):
@@ -237,7 +299,7 @@ def fig_metric_ci(metrics, path):
     return viz.save(fig, path)
 
 
-def fig_calibration(curves, cal, path):
+def fig_calibration(curves: pd.DataFrame, cal: pd.DataFrame, path: Path) -> Path:
     models = ["logistic", "lightgbm", "grud"]
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
     for ax, k in zip(axes, models):
@@ -257,7 +319,7 @@ def fig_calibration(curves, cal, path):
     return viz.save(fig, path)
 
 
-def fig_subgroup(sub, model, path):
+def fig_subgroup(sub: pd.DataFrame, model: str, path: Path) -> Path:
     s = sub[sub.auroc.notna()].copy()
     s["label"] = s.attribute.str.replace("_", " ").str.capitalize() + ": " + s.group.astype(str)
     fig, axes = plt.subplots(1, 2, figsize=(13, 0.38 * len(s) + 1.5), sharey=True)
@@ -267,7 +329,6 @@ def fig_subgroup(sub, model, path):
         cols = [cmap[a] for a in s.attribute]
         ax.hlines(yy, s[f"{k}_lo"], s[f"{k}_hi"], color=cols, linewidth=3, alpha=0.45)
         ax.scatter(s[k], yy, color=cols, s=40, zorder=3)
-        overall = s[k].median()
         ax.set_title(f"{title} ({viz.MODEL_NAMES[model]})"); ax.grid(axis="y", visible=False)
     axes[0].set_yticks(yy, [f"{l}  (n={n:,}, pos={p})" for l, n, p in zip(s.label, s.n, s.positives)])
     fig.suptitle("Subgroup performance on the test set (95% CI, patient bootstrap)", x=0.01, ha="left", fontsize=12.5, fontweight="bold")
@@ -275,7 +336,7 @@ def fig_subgroup(sub, model, path):
     return viz.save(fig, path)
 
 
-def fig_shap(shap_df, X, imp, path, top=15):
+def fig_shap(shap_df: pd.DataFrame, X: pd.DataFrame, imp: pd.DataFrame, path: Path, top: int = 15) -> Path:
     feats = imp.feature.head(top).tolist()[::-1]
     rng = np.random.default_rng(0)
     sample = rng.choice(len(shap_df), min(6000, len(shap_df)), replace=False)
@@ -301,7 +362,7 @@ def fig_shap(shap_df, X, imp, path, top=15):
     return viz.save(fig, path)
 
 
-def fig_lr_coef(coef, path, top=15):
+def fig_lr_coef(coef: pd.DataFrame, path: Path, top: int = 15) -> Path:
     c = coef.head(top).iloc[::-1]
     fig, ax = plt.subplots(figsize=(8.5, 6))
     ax.barh(range(len(c)), c.coef, color=[viz.SERIES[7] if v > 0 else viz.SERIES[0] for v in c.coef])
@@ -313,7 +374,8 @@ def fig_lr_coef(coef, path, top=15):
     return viz.save(fig, path)
 
 
-def fig_patient_timeline(data, p, thr, shap_df, te, grid, path):
+def fig_patient_timeline(data: PredictionData, p: np.ndarray, thr: float, shap_df: pd.DataFrame, te: np.ndarray,
+                         grid: pd.DataFrame, path: Path) -> Path:
     """test 환자 1명: onset ≥ 24h, (onset 전 8h 최대 위험) − (12h 이전 최대 위험)이 가장 큰 stay를 규칙으로 고른다 (cherry-pick 방지용 고정 규칙)."""
     meta = data.meta.assign(p=p, pos=np.arange(len(p)))
     m = meta[(meta.split == "test") & meta.first_onset.notna()].copy()
@@ -365,7 +427,8 @@ def fig_patient_timeline(data, p, thr, shap_df, te, grid, path):
     return viz.save(fig, path)
 
 
-def fig_alarms(alarms, path, data, preds, te, y):
+def fig_alarms(alarms: pd.DataFrame, path: Path, data: PredictionData, preds: dict[str, np.ndarray], te: np.ndarray,
+               y: np.ndarray) -> Path:
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     meta = data.meta.iloc[te]
     for k in ["logistic", "lightgbm", "grud"]:
@@ -383,7 +446,7 @@ def fig_alarms(alarms, path, data, preds, te, y):
     return viz.save(fig, path)
 
 
-def fig_learning(hist, path):
+def fig_learning(hist: pd.DataFrame, path: Path) -> Path:
     fig, axes = plt.subplots(1, 2, figsize=(11, 3.6))
     for k, g in hist.groupby("model"):
         axes[0].plot(g.epoch, g.train_loss, marker="o", color=viz.MODEL_COLORS[k], label=viz.MODEL_NAMES[k])

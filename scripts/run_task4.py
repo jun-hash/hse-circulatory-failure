@@ -1,3 +1,7 @@
+"""Task 4 MDP만 실행 (전처리 캐시와 output/phenotyping_cf/assignments.csv 필요).
+
+실행: 레포 루트에서 `uv run python scripts/run_task4.py` → output/rl/
+"""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import pandas as pd
 from src.tasks import task4_policy

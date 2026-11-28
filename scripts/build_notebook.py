@@ -1,4 +1,10 @@
-"""notebook.ipynb 생성기. 셀 내용은 여기서 관리하고, nbclient로 위에서 아래로 실행해 출력까지 저장한다."""
+"""notebook.ipynb 생성기 (Task 1–4 전체 시연). 셀 내용은 여기서 관리한다.
+
+실행 (레포 루트에서):
+    uv run python scripts/build_notebook.py            # 셀만 다시 쓰기 (출력 없음)
+    uv run python scripts/build_notebook.py --execute  # nbclient로 위에서 아래로 실행해 출력까지 저장
+notebook.ipynb를 직접 고치지 말고 이 파일을 고친 뒤 다시 생성한다.
+"""
 import sys
 from pathlib import Path
 

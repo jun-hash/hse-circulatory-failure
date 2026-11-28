@@ -1,4 +1,7 @@
-"""정제된 EVENTS → stay × 1시간 GRID (스펙 §5 S5, §6 C5).
+"""Task 1 시계열: 정제된 EVENTS → stay × 1시간 GRID (스펙 §5 S5, §6 C5).
+
+- 입력: refining.refine_events() 결과, static, config/timeline.yaml, ConceptMap, TrainStats(train 체중 median)
+- 출력: grid DataFrame (output/cache/grid.parquet). 측정값은 *_raw(칸 실측), *_observed, *_count, *_elapsed와 함께 저장
 
 실습 timeline.py는 stay·기록마다 Python 반복문을 돌아 이 데이터 크기(약 100배)에서 느리다.
 같은 규칙을 numpy 벡터 연산으로 다시 구현했다.
@@ -24,12 +27,14 @@ HOUR = np.timedelta64(3600, "s")
 
 @dataclass(frozen=True)
 class TrainStats:
+    """train 환자로만 fit한 값 (L2). weight_median_kg[gender | "__all__"], fitted_on = train subject_id."""
     weight_median_kg: Mapping[str, float]
     fitted_on: frozenset[int]
 
 
 # ---------------------------------------------------------------- skeleton
 def make_skeleton(static: pd.DataFrame) -> pd.DataFrame:
+    """stay마다 ceil(재원 시간)개의 1시간 칸. attrs에 stay별 첫 행 번호와 칸 수를 남긴다."""
     st = static[static.outtime > static.intime].sort_values("stay_id").reset_index(drop=True)
     los_h = (st.outtime - st.intime).dt.total_seconds().to_numpy() / 3600
     nbins = np.ceil(los_h).astype(int)
@@ -59,15 +64,17 @@ class _Index:
         self.row_stay_first = np.repeat(self.first.to_numpy(), self.nbins.to_numpy())
 
     def bin_of(self, stay_ids: np.ndarray, times: np.ndarray) -> np.ndarray:
+        """시각이 속한 칸 번호(1부터). 재원 밖 시각은 첫·마지막 칸으로 clip."""
         intime = self.intime.reindex(stay_ids).to_numpy()
         hours = (times - intime) / HOUR
         return np.clip(np.ceil(hours), 1, self.nbins.reindex(stay_ids).to_numpy()).astype(int)
 
-    def row_of(self, stay_ids, times) -> np.ndarray:
+    def row_of(self, stay_ids: np.ndarray, times: np.ndarray) -> np.ndarray:
+        """(stay, 시각) → grid 행 번호."""
         stay_ids = np.asarray(stay_ids)
         return self.first.reindex(stay_ids).to_numpy() + self.bin_of(stay_ids, np.asarray(times)) - 1
 
-    def overlaps(self, stay_ids, starts, ends):
+    def overlaps(self, stay_ids: np.ndarray, starts: np.ndarray, ends: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """구간 [start, end]을 시간 칸으로 펼친다 → (행 번호, 원래 구간 index, 겹친 분)."""
         stay_ids = np.asarray(stay_ids)
         starts = np.asarray(starts, dtype="datetime64[us]")
@@ -88,8 +95,9 @@ class _Index:
         return rows, src, np.maximum(ov, 0.0)
 
 
-def _ffill_limited(values: np.ndarray, observed: np.ndarray, hours: np.ndarray, stay_first: np.ndarray, limit: float):
-    """stay 안에서 과거 방향으로만, 마지막 관측 후 limit 시간까지 채운다."""
+def _ffill_limited(values: np.ndarray, observed: np.ndarray, hours: np.ndarray, stay_first: np.ndarray,
+                   limit: float) -> tuple[np.ndarray, np.ndarray]:
+    """stay 안에서 과거 방향으로만, 마지막 관측 후 limit 시간까지 채운다. 반환: (채운 값, 마지막 관측 후 경과 시간)."""
     n = len(values)
     pos = np.where(observed, np.arange(n), -1)
     last = np.maximum.accumulate(pos)
@@ -103,6 +111,7 @@ def _ffill_limited(values: np.ndarray, observed: np.ndarray, hours: np.ndarray, 
 
 
 def fit_train_stats(events: pd.DataFrame, static: pd.DataFrame, subject_ids: Collection[int], cmap: ConceptMap) -> TrainStats:
+    """train 환자(subject_ids)의 관측 체중으로 성별 median을 구한다 (체중 결측 대입용)."""
     weights = stay_weights(events, cmap)
     st = static[static.subject_id.isin(subject_ids)][["stay_id", "gender"]].merge(weights, on="stay_id", how="inner")
     med = st.groupby("gender").weight_kg.median().to_dict()
@@ -122,19 +131,59 @@ def stay_weights(events: pd.DataFrame, cmap: ConceptMap) -> pd.DataFrame:
 # ---------------------------------------------------------------- main
 def build_timelines(events: pd.DataFrame, static: pd.DataFrame, timeline_cfg: Mapping, cmap: ConceptMap,
                     train_stats: TrainStats, documented_stays: Mapping[str, Collection[int]]) -> pd.DataFrame:
+    """정제된 EVENTS → stay × 1시간 GRID.
+
+    documented_stays["input" | "procedure"]: 그 테이블 기록이 있는 stay. 이 stay에서만 무기록 칸을 0으로 두고,
+    나머지 stay는 NaN으로 둔다 (결측을 "투여 없음"으로 보지 않기 위해).
+    열 순서는 아래 helper 호출 순서와 같다 (측정값 → 체중 → 승압제 → 수액 → 항생제 → 처치 → 소변 → 파생).
+    """
     if timeline_cfg["grid_hours"] != 1:
         raise ValueError("this implementation builds a 1-hour grid (spec decision)")
     grid = make_skeleton(static)
     ix = _Index(grid, static)
     n = len(grid)
     hours = grid.hours_in_stay.to_numpy()
-    stay_first = ix.row_stay_first
     cols: dict[str, np.ndarray] = {}
     ev = events[events.stay_id.notna()].copy()
     ev["stay_id"] = ev.stay_id.astype("int64")
     ev = ev[ev.stay_id.isin(ix.first.index)]
 
-    # ---- numeric measurements
+    cols.update(_measurement_columns(ev, cmap, ix, n, hours))
+    weight_cols = _weight_columns(ev, static, grid, cmap, train_stats)
+    cols.update(weight_cols)
+
+    has_input = np.isin(grid.stay_id.to_numpy(), list(documented_stays["input"]))
+    has_proc = np.isin(grid.stay_id.to_numpy(), list(documented_stays["procedure"]))
+    zero_or_nan_input = np.where(has_input, 0.0, np.nan)
+    zero_or_nan_proc = np.where(has_proc, 0.0, np.nan)
+    adm = ev[ev.record_kind == "administration"]
+    cols.update(_vasoactive_columns(adm, cmap, ix, n, weight_cols["weight_kg"], has_input))
+    cols.update(_fluid_columns(adm, ix, n, has_input))
+    # 항생제: 투여 후 active_hours 동안 활성
+    abx = adm[adm.concept == "antibiotic"]
+    cols["antibiotic_active"] = _active_after(ix, n, abx, cmap.concepts["antibiotic"]["active_hours"], zero_or_nan_input)
+    cols.update(_procedure_columns(ev[ev.record_kind == "procedure"], cmap, ix, n, has_proc, zero_or_nan_proc))
+    cols.update(_urine_columns(ev, ix, n))
+
+    # ---- 파생 임상 변수 (문헌)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cols["pf_ratio"] = cols["pao2"] / cols["fio2"]          # SOFA 호흡 (Vincent 1996)
+        cols["shock_index"] = cols["heart_rate"] / cols["sbp"]  # Allgöwer shock index
+    grid = pd.concat([grid, pd.DataFrame(cols, index=grid.index)], axis=1)
+    if grid.duplicated(["stay_id", "timestamp"]).any():
+        raise ValueError("duplicate (stay_id, timestamp) in grid")
+    return grid
+
+
+# ---------------------------------------------------------------- column groups
+def _measurement_columns(ev: pd.DataFrame, cmap: ConceptMap, ix: _Index, n: int, hours: np.ndarray) -> dict[str, np.ndarray]:
+    """observation 측정값: 칸 안 aggregation(침습 우선) → 과거 방향 제한 ffill. GCS는 칸의 마지막 기록.
+
+    concept마다 {name, name_raw, name_observed, name_count, name_elapsed} 열과
+    gcs_verbal_not_testable(삽관 등으로 평가 불가), gcs_total을 만든다.
+    """
+    stay_first = ix.row_stay_first
+    cols: dict[str, np.ndarray] = {}
     meas = ev[(ev.record_kind == "measurement") & ev.value.notna()].copy()
     meas["row"] = ix.row_of(meas.stay_id.to_numpy(), meas.event_time.to_numpy())
     feats = {}
@@ -177,8 +226,12 @@ def build_timelines(events: pd.DataFrame, static: pd.DataFrame, timeline_cfg: Ma
         cols[name], cols[f"{name}_raw"] = filled, raw
         cols[f"{name}_observed"], cols[f"{name}_count"], cols[f"{name}_elapsed"] = observed, cnt, elapsed
     cols["gcs_total"] = cols["gcs_eye"] + cols["gcs_motor"] + np.where(cols["gcs_verbal_not_testable"] > 0, np.nan, cols["gcs_verbal"])
+    return cols
 
-    # ---- weight (stay 상수)
+
+def _weight_columns(ev: pd.DataFrame, static: pd.DataFrame, grid: pd.DataFrame, cmap: ConceptMap,
+                    train_stats: TrainStats) -> dict[str, np.ndarray]:
+    """stay 상수 체중. 관측이 없으면 train 성별 median으로 채우고 weight_imputed로 표시한다."""
     weights = stay_weights(ev, cmap).set_index("stay_id").weight_kg
     st = static.set_index("stay_id")
     w = weights.reindex(grid.stay_id).to_numpy(dtype=float, copy=True)
@@ -186,14 +239,13 @@ def build_timelines(events: pd.DataFrame, static: pd.DataFrame, timeline_cfg: Ma
     gender = st.gender.reindex(grid.stay_id).to_numpy()
     fallback = np.array([train_stats.weight_median_kg.get(g, train_stats.weight_median_kg["__all__"]) for g in gender])
     w[imputed] = fallback[imputed]
-    cols["weight_kg"], cols["weight_imputed"] = w, imputed
+    return {"weight_kg": w, "weight_imputed": imputed}
 
-    # ---- input: 승압제·강심제 rate, 활성 분, bolus
-    has_input = np.isin(grid.stay_id.to_numpy(), list(documented_stays["input"]))
-    has_proc = np.isin(grid.stay_id.to_numpy(), list(documented_stays["procedure"]))
-    zero_or_nan_input = np.where(has_input, 0.0, np.nan)
-    zero_or_nan_proc = np.where(has_proc, 0.0, np.nan)
-    adm = ev[ev.record_kind == "administration"]
+
+def _vasoactive_columns(adm: pd.DataFrame, cmap: ConceptMap, ix: _Index, n: int, w: np.ndarray,
+                        has_input: np.ndarray) -> dict[str, np.ndarray]:
+    """승압제·강심제: 약물별 칸 평균 rate(mcg/kg/min, vasopressin은 U/min), NE-eq, 활성 분, bolus 여부."""
+    cols: dict[str, np.ndarray] = {}
     vaso_spec, ino_spec = cmap.concepts["vasopressor"], cmap.concepts["inotrope"]
     members = {**{m: ("vasopressor", s) for m, s in vaso_spec["members"].items()},
                **{m: ("inotrope", s) for m, s in ino_spec["members"].items()}}
@@ -228,9 +280,16 @@ def build_timelines(events: pd.DataFrame, static: pd.DataFrame, timeline_cfg: Ma
     if len(bolus):
         np.add.at(vb, ix.row_of(bolus.stay_id.to_numpy(), bolus.event_time.to_numpy()), 1)
     cols["vaso_bolus"] = np.where(has_input, (vb > 0).astype(float), np.nan)
+    return cols
 
-    # ---- input: 수액 (구간 비율 배분, instant는 시작 칸)
-    # 소생 수액(resuscitation)과 약물 희석·운반 수액(carrier)을 나눈다 (events.carrier_mask).
+
+def _fluid_columns(adm: pd.DataFrame, ix: _Index, n: int, has_input: np.ndarray) -> dict[str, np.ndarray]:
+    """수액 부피(mL): 구간 기록은 겹친 비율로 배분, instant·0분 기록은 시작 칸.
+
+    소생 수액(fluid_ml = crystalloid + colloid, MDP action)과 약물 희석·운반 수액(carrier_ml)을 나눈다
+    (events.carrier_mask). fluid_total_ml은 전체 IV 수액 부피.
+    """
+    cols: dict[str, np.ndarray] = {}
     fluid_parts = {"crystalloid": (adm.concept == "crystalloid") & (adm.feature == "crystalloid"),
                    "colloid": (adm.concept == "colloid") & (adm.feature == "colloid"),
                    "carrier": adm.feature.astype(str).str.endswith("_carrier"),
@@ -249,19 +308,22 @@ def build_timelines(events: pd.DataFrame, static: pd.DataFrame, timeline_cfg: Ma
         cols[f"{name}_ml"] = np.where(has_input, vol, np.nan)
     cols["fluid_ml"] = cols["crystalloid_ml"] + cols["colloid_ml"]          # 소생 수액 (운반 수액 제외) — MDP action
     cols["fluid_total_ml"] = cols["fluid_ml"] + cols["carrier_ml"]          # 전체 IV 수액 부피
+    return cols
 
-    # ---- input: 항생제 (투여 후 24h 활성)
-    def _active_after(frame, hours_active, zero):
-        r, _, ov_ = ix.overlaps(frame.stay_id.to_numpy(), frame.event_time.to_numpy(),
-                                (frame.event_time + pd.Timedelta(hours=hours_active)).to_numpy())
-        a = np.zeros(n)
-        np.maximum.at(a, r, (ov_ > 0).astype(float))
-        return np.where(np.isnan(zero), np.nan, a)
-    abx = adm[adm.concept == "antibiotic"]
-    cols["antibiotic_active"] = _active_after(abx, cmap.concepts["antibiotic"]["active_hours"], zero_or_nan_input)
 
-    # ---- procedure: 구간 플래그, 배양(채취 후 24h)
-    proc = ev[ev.record_kind == "procedure"]
+def _active_after(ix: _Index, n: int, frame: pd.DataFrame, hours_active: float, zero: np.ndarray) -> np.ndarray:
+    """기록 시각부터 hours_active 동안 1인 플래그. zero가 NaN인 행(그 테이블 기록이 없는 stay)은 NaN."""
+    r, _, ov_ = ix.overlaps(frame.stay_id.to_numpy(), frame.event_time.to_numpy(),
+                            (frame.event_time + pd.Timedelta(hours=hours_active)).to_numpy())
+    a = np.zeros(n)
+    np.maximum.at(a, r, (ov_ > 0).astype(float))
+    return np.where(np.isnan(zero), np.nan, a)
+
+
+def _procedure_columns(proc: pd.DataFrame, cmap: ConceptMap, ix: _Index, n: int, has_proc: np.ndarray,
+                       zero_or_nan_proc: np.ndarray) -> dict[str, np.ndarray]:
+    """procedure: 환기·RRT 구간 플래그, 혈액 배양(채취 후 active_hours) 플래그."""
+    cols: dict[str, np.ndarray] = {}
     for name in ["invasive_ventilation", "noninvasive_ventilation", "rrt"]:
         part = proc[proc.concept == name]
         end = part.end_time.fillna(part.event_time)
@@ -269,10 +331,13 @@ def build_timelines(events: pd.DataFrame, static: pd.DataFrame, timeline_cfg: Ma
         a = np.zeros(n)
         np.maximum.at(a, r4, (ov4 > 0).astype(float))
         cols[name] = np.where(has_proc, a, np.nan)
-    cols["blood_culture_recent"] = _active_after(proc[proc.concept == "blood_culture"],
+    cols["blood_culture_recent"] = _active_after(ix, n, proc[proc.concept == "blood_culture"],
                                                  cmap.concepts["blood_culture"]["active_hours"], zero_or_nan_proc)
+    return cols
 
-    # ---- output: 소변 (irrigant 차감), 기록 없는 칸은 NaN (PDF p.8)
+
+def _urine_columns(ev: pd.DataFrame, ix: _Index, n: int) -> dict[str, np.ndarray]:
+    """소변(mL/칸): urine + (irrigant 포함 배출 − irrigant 주입). 기록 없는 칸은 NaN (PDF p.8)."""
     out = ev[(ev.record_kind == "output") & ev.value.notna()].copy()
     out["row"] = ix.row_of(out.stay_id.to_numpy(), out.event_time.to_numpy())
     urine = out[out.feature == "urine"].groupby("row").value.sum()
@@ -288,13 +353,4 @@ def build_timelines(events: pd.DataFrame, static: pd.DataFrame, timeline_cfg: Ma
     cnt = np.zeros(n, np.int32)
     c = out[out.feature.isin(["urine", "urine_plus_irrigant"])].groupby("row").size()
     cnt[c.index.to_numpy()] = c.to_numpy()
-    cols["urine_ml"], cols["urine_count"] = u, cnt
-
-    # ---- 파생 임상 변수 (문헌)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        cols["pf_ratio"] = cols["pao2"] / cols["fio2"]          # SOFA 호흡 (Vincent 1996)
-        cols["shock_index"] = cols["heart_rate"] / cols["sbp"]  # Allgöwer shock index
-    grid = pd.concat([grid, pd.DataFrame(cols, index=grid.index)], axis=1)
-    if grid.duplicated(["stay_id", "timestamp"]).any():
-        raise ValueError("duplicate (stay_id, timestamp) in grid")
-    return grid
+    return {"urine_ml": u, "urine_count": cnt}

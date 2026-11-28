@@ -1,5 +1,8 @@
 """Task 2 평가: 지표 + 환자 단위 bootstrap 95% CI, 이벤트 단위 alarm 평가, calibration, subgroup.
 
+- 입력: 라벨 y, 예측 확률 p, 환자 id(groups), validation에서 정한 임계값
+- 출력: dict/DataFrame (tasks/task2_prediction.run()이 output/prediction/*.csv로 저장)
+
 - 시점끼리 상관이 있으므로 bootstrap은 행이 아니라 환자(subject)를 복원추출한다 (cluster bootstrap).
 - 임계값은 validation에서 F1 최대로 정하고 test에 그대로 적용한다 (실습 select_threshold와 동일 규칙).
 """
@@ -9,18 +12,20 @@ import numpy as np
 import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, precision_recall_curve, roc_auc_score
+from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
 
 SEED = 383
 
 
-def select_threshold(y, p) -> float:
+def select_threshold(y: np.ndarray, p: np.ndarray) -> float:
+    """F1이 최대가 되는 임계값 (validation에서 정해 test에 그대로 적용)."""
     precision, recall, thresholds = precision_recall_curve(y, p)
     f1 = 2 * precision[:-1] * recall[:-1] / np.maximum(precision[:-1] + recall[:-1], 1e-12)
     return float(thresholds[np.argmax(f1)])
 
 
-def _metrics(y, p, thr, w=None):
+def _metrics(y: np.ndarray, p: np.ndarray, thr: float, w: np.ndarray | None = None) -> dict:
+    """AUROC, AUPRC, recall, precision. w = 행 가중치 (bootstrap 복원추출 횟수)."""
     pred = p >= thr
     w = np.ones_like(p) if w is None else w
     tp = np.sum(w * (pred & (y == 1)))
@@ -30,8 +35,9 @@ def _metrics(y, p, thr, w=None):
             "recall": tp / max(tp + fn, 1e-12), "precision": tp / max(tp + fp, 1e-12)}
 
 
-def bootstrap_metrics(y, p, groups, thr, n_boot=1000, seed=SEED) -> dict:
-    """환자 단위 cluster bootstrap. 반환: 점추정 + 2.5/97.5 백분위."""
+def bootstrap_metrics(y: np.ndarray, p: np.ndarray, groups: np.ndarray, thr: float, n_boot: int = 1000,
+                      seed: int = SEED) -> dict:
+    """환자 단위 cluster bootstrap. 반환: 점추정 + {지표}_lo/_hi (2.5/97.5 백분위)."""
     rng = np.random.default_rng(seed)
     point = _metrics(y, p, thr)
     uniq, inv = np.unique(groups, return_inverse=True)
@@ -50,7 +56,7 @@ def bootstrap_metrics(y, p, groups, thr, n_boot=1000, seed=SEED) -> dict:
     return out
 
 
-def expected_calibration_error(y, p, bins=10) -> float:
+def expected_calibration_error(y: np.ndarray, p: np.ndarray, bins: int = 10) -> float:
     """quantile bin ECE (양성이 드물어 등간격 bin은 대부분 비어 있음)."""
     edges = np.unique(np.quantile(p, np.linspace(0, 1, bins + 1)))
     idx = np.clip(np.searchsorted(edges, p, side="right") - 1, 0, len(edges) - 2)
@@ -65,7 +71,7 @@ def expected_calibration_error(y, p, bins=10) -> float:
 TAIL_QUANTILES = [0, 0.5, 0.7, 0.8, 0.9, 0.95, 0.97, 0.98, 0.99, 0.995, 1.0]
 
 
-def reliability_curve(y, p, quantiles=TAIL_QUANTILES) -> pd.DataFrame:
+def reliability_curve(y: np.ndarray, p: np.ndarray, quantiles: list[float] = TAIL_QUANTILES) -> pd.DataFrame:
     """양성이 드물어 상위 위험 구간을 촘촘히 나눈 quantile bin (그림용)."""
     edges = np.unique(np.quantile(p, quantiles))
     idx = np.clip(np.searchsorted(edges, p, side="right") - 1, 0, len(edges) - 2)
@@ -73,26 +79,28 @@ def reliability_curve(y, p, quantiles=TAIL_QUANTILES) -> pd.DataFrame:
 
 
 class Calibrator:
+    """validation 예측으로 fit하는 재보정기. method = "isotonic" 또는 "platt"."""
+
     def __init__(self, method: str):
         self.method = method
 
-    def fit(self, p, y):
+    def fit(self, p: np.ndarray, y: np.ndarray) -> "Calibrator":
         if self.method == "isotonic":
             self.m = IsotonicRegression(out_of_bounds="clip", y_min=0, y_max=1).fit(p, y)
         else:  # Platt: logit(p) 위 1차 로지스틱
             self.m = LogisticRegression().fit(_logit(p)[:, None], y)
         return self
 
-    def transform(self, p):
+    def transform(self, p: np.ndarray) -> np.ndarray:
         return self.m.predict(p) if self.method == "isotonic" else self.m.predict_proba(_logit(p)[:, None])[:, 1]
 
 
-def _logit(p):
+def _logit(p: np.ndarray) -> np.ndarray:
     p = np.clip(p, 1e-6, 1 - 1e-6)
     return np.log(p / (1 - p))
 
 
-def alarm_counts(meta: pd.DataFrame, p: np.ndarray, thr: float, horizon_h=8, silence_h=4) -> pd.DataFrame:
+def alarm_counts(meta: pd.DataFrame, p: np.ndarray, thr: float, horizon_h: int = 8, silence_h: int = 4) -> pd.DataFrame:
     """Hyland 2020 방식 이벤트 단위 평가의 stay별 집계 (bootstrap 용).
     - 경보: 확률 ≥ thr, 경보 후 silence_h 동안 재경보 억제 (alarm fatigue 완화).
     - event: onset 직전 8h 안에 예측 가능 시점이 있던 onset. captured: 그 창에 경보 ≥ 1.
@@ -123,6 +131,7 @@ def alarm_counts(meta: pd.DataFrame, p: np.ndarray, thr: float, horizon_h=8, sil
 
 
 def _alarm_summary(c: pd.DataFrame) -> dict:
+    """stay별 집계 → event recall(리드타임 2h·4h 포함), alarm precision, 환자·일당 경보 수, 리드타임 중앙값."""
     return {"events": int(c.events.sum()), "event_recall": c.captured.sum() / max(c.events.sum(), 1),
             "event_recall_lead_2h": c.captured_2h.sum() / max(c.events.sum(), 1), "event_recall_lead_4h": c.captured_4h.sum() / max(c.events.sum(), 1),
             "alarms": int(c.alarms.sum()),
@@ -130,7 +139,8 @@ def _alarm_summary(c: pd.DataFrame) -> dict:
             "median_lead_time_h": float(c.lead_h.median())}
 
 
-def alarm_evaluation(meta: pd.DataFrame, p: np.ndarray, thr: float, horizon_h=8, silence_h=4, n_boot=1000, seed=SEED) -> dict:
+def alarm_evaluation(meta: pd.DataFrame, p: np.ndarray, thr: float, horizon_h: int = 8, silence_h: int = 4,
+                     n_boot: int = 1000, seed: int = SEED) -> dict:
     """이벤트 단위 지표 + 환자 단위 bootstrap 95% CI."""
     c = alarm_counts(meta, p, thr, horizon_h, silence_h)
     out = _alarm_summary(c)
@@ -148,7 +158,8 @@ def alarm_evaluation(meta: pd.DataFrame, p: np.ndarray, thr: float, horizon_h=8,
     return out
 
 
-def calibration_ci(y, p, groups, n_boot=1000, bins=10, seed=SEED) -> dict:
+def calibration_ci(y: np.ndarray, p: np.ndarray, groups: np.ndarray, n_boot: int = 1000, bins: int = 10,
+                   seed: int = SEED) -> dict:
     """Brier·ECE의 환자 단위 bootstrap CI. ECE bin 경계는 점추정의 quantile로 고정."""
     rng = np.random.default_rng(seed)
     edges = np.unique(np.quantile(p, np.linspace(0, 1, bins + 1)))
@@ -168,7 +179,9 @@ def calibration_ci(y, p, groups, n_boot=1000, bins=10, seed=SEED) -> dict:
             "ece": pe, "ece_lo": np.percentile(vals[:, 1], 2.5), "ece_hi": np.percentile(vals[:, 1], 97.5)}
 
 
-def subgroup_table(meta: pd.DataFrame, static: pd.DataFrame, p: np.ndarray, thr: float, model: str, n_boot=300) -> pd.DataFrame:
+def subgroup_table(meta: pd.DataFrame, static: pd.DataFrame, p: np.ndarray, thr: float, model: str,
+                   n_boot: int = 300) -> pd.DataFrame:
+    """성별·나이 구간·ICU 종류·입원 유형·인종별 지표와 CI. 양성이나 음성이 10개 미만인 군은 note만 남긴다."""
     st = static.set_index("stay_id")
     m = meta.assign(p=p)
     m["gender"] = st.gender.reindex(m.stay_id).to_numpy()

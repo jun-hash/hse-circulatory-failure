@@ -1,3 +1,7 @@
+"""Task 3-1 순환부전 환자 표현형만 실행 (전처리 캐시 필요).
+
+실행: 레포 루트에서 `uv run python scripts/run_task3.py` → output/phenotyping_cf/
+"""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import pandas as pd
 from src.tasks import task3_phenotyping

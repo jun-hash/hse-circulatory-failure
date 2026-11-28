@@ -1,4 +1,7 @@
-"""예측 입력 (스펙 §5 S7). GRID + LABELS + Splits → tabular 요약 + DL 시퀀스.
+"""Task 2 예측 입력 (스펙 §5 S7). GRID + LABELS + Splits → tabular 요약 + DL 시퀀스.
+
+- 입력: grid, labels (행 정렬이 같아야 함), static, splits(subject_id, split)
+- 출력: PredictionData (예측 가능 시점마다 meta·tabular feature, grid 전체의 표준화 시퀀스 배열)
 
 - 입력은 시점 t와 그 이전 12시간 [t-11h, t]의 grid 값만 쓴다 (L3).
 - label track(lbl_*), dx_*, 사망, outtime 파생 열은 입력에 들어갈 수 없다 (L4, assert).
@@ -29,6 +32,7 @@ LOOKBACK = 12
 
 
 def static_frame(static: pd.DataFrame) -> pd.DataFrame:
+    """stay별 static feature: 나이, 성별, 키(120–230cm 밖은 결측), 응급 입원, ICU 종류, 동반질환."""
     st = static.set_index("stay_id")
     out = pd.DataFrame(index=st.index)
     out["age"] = st.age.astype(float)
@@ -89,6 +93,7 @@ def tabular_features(grid: pd.DataFrame, rows: np.ndarray, row_first: np.ndarray
 
 @dataclass
 class PredictionData:
+    """Task 2 모델이 공유하는 입력. N = 예측 가능 시점 수, F = 동적 변수 수, S = static 변수 수."""
     meta: pd.DataFrame                 # subject_id, stay_id, timestamp, split, label, grid_row
     X_tab: pd.DataFrame                # tabular features (원값, NaN 포함)
     seq_rows: np.ndarray               # [N, LOOKBACK] grid 행 번호 (-1 = padding)
@@ -100,10 +105,12 @@ class PredictionData:
     static_names: list = field(default_factory=list)
 
     def idx(self, split: str) -> np.ndarray:
+        """split에 속한 예측 시점의 위치 (meta 행 번호)."""
         return np.flatnonzero(self.meta.split.to_numpy() == split)
 
 
-def assert_no_leakage(columns) -> None:
+def assert_no_leakage(columns: list[str] | pd.Index) -> None:
+    """FORBIDDEN_PREFIXES(라벨 track, 진단, 사망, outtime 등)로 시작하는 열이 있으면 LeakageError."""
     bad = [c for c in columns if c.startswith(FORBIDDEN_PREFIXES)]
     if bad:
         raise LeakageError(f"forbidden columns in model input: {bad}")
@@ -111,6 +118,7 @@ def assert_no_leakage(columns) -> None:
 
 def prepare_prediction_inputs(grid: pd.DataFrame, labels: pd.DataFrame, static: pd.DataFrame,
                               splits: pd.DataFrame) -> PredictionData:
+    """eligible 시점만 골라 tabular feature와 DL 시퀀스를 만든다. 표준화 통계는 train 행으로만 구한다."""
     grid = grid.reset_index(drop=True)
     if not (grid[["stay_id", "timestamp"]].to_numpy() == labels[["stay_id", "timestamp"]].to_numpy()).all():
         raise ValueError("grid and labels must be row-aligned")

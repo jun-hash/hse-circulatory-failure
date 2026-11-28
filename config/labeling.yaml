@@ -1,7 +1,7 @@
 # 라벨 규칙 (스펙 §2.2–2.3). 근거: Hyland et al. 2020 Nat Med, Methods "Circulatory state annotation"
 circulatory_failure:
   # 2 = 기준 미충족이면 정상 (주 분석). 3 = Hyland 원문 (부분 충족은 판단 불가) → 민감도 분석.
-  # 3-state는 양성 시점 576개(0.22%)만 남아 학습 불가: MIMIC lactate 측정 간격 중앙값 5.3h로 HiRID보다 성김
+  # 3-state는 양성 시점 620개(0.24%)만 남아 학습 불가: MIMIC lactate 측정 간격 중앙값 5.3h로 HiRID보다 성김
   states: 2
   lactate_threshold: 2.0         # mmol/L, lactate ≥ 2
   map_max: 65                    # mmHg, MAP ≤ 65

@@ -1,6 +1,8 @@
-"""Task 1 EDA: concept 후보표, 코호트 표, 변수별 기술통계·결측률·측정 빈도, 정제 waterfall, 라벨 분포.
+"""Task 1 EDA 표·그림 함수: concept 후보표, 코호트 표, 변수별 기술통계·결측률·측정 빈도, 정제 waterfall, 라벨 분포.
 
-산출물은 output/eda/*.csv, output/figures/eda_*.png (그림 제목·축은 영어).
+- 실행 순서는 tasks/task1_eda.run()이 정한다. 이 모듈은 계산과 그리기만 한다.
+- 산출물은 output/eda/*.csv, output/figures/eda_*.png (그림 제목·축은 영어).
+- PRETTY(변수 → 영어 표시 이름)는 Task 2 그림에서도 쓴다.
 """
 from __future__ import annotations
 
@@ -9,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 
 from . import viz
 from .preprocessing.concept_mapping import ConceptMap
@@ -28,6 +31,7 @@ PRETTY = {"heart_rate": "Heart rate (bpm)", "sbp": "SBP (mmHg)", "dbp": "DBP (mm
 
 
 def concept_candidates(cmap: ConceptMap, coverage: pd.DataFrame, refined: pd.DataFrame, d_items: pd.DataFrame) -> pd.DataFrame:
+    """concept × itemid 표: 원본 행·stay 수, 정제 후 단위, p1/p50/p99, 병합 여부, 근거 (output/concept_candidates.csv)."""
     rows = []
     stats_value = refined.groupby("itemid").value.quantile([0.01, 0.5, 0.99]).unstack()
     stats_rate = refined[refined.rate.notna()].groupby("itemid").rate.quantile([0.01, 0.5, 0.99]).unstack()
@@ -56,7 +60,7 @@ def concept_candidates(cmap: ConceptMap, coverage: pd.DataFrame, refined: pd.Dat
 
 
 def cohort_table(static: pd.DataFrame, labels: pd.DataFrame, splits: pd.DataFrame) -> pd.DataFrame:
-    """Table 1: 전체, CF 발생 여부별."""
+    """Table 1: 전체 stay, CF 발생 stay, CF 없는 stay의 기본 특성 (문자열로 포맷)."""
     onset = labels.groupby("stay_id").first_onset.first().notna().rename("cf_onset")
     st = static.merge(onset, left_on="stay_id", right_index=True, how="left").merge(splits, on="subject_id")
     st["los_h"] = (st.outtime - st.intime).dt.total_seconds() / 3600
@@ -79,6 +83,7 @@ def cohort_table(static: pd.DataFrame, labels: pd.DataFrame, splits: pd.DataFram
 
 
 def variable_stats(refined: pd.DataFrame, grid: pd.DataFrame, intervals: pd.DataFrame) -> pd.DataFrame:
+    """변수별 기술통계, stay 커버리지, 시간 칸 결측률(ffill 전·후), 측정 간격. 처치 변수는 값 > 0인 칸 기준."""
     meas = refined[(refined.record_kind == "measurement") & refined.value.notna()]
     rows = []
     n_stays = grid.stay_id.nunique()
@@ -184,7 +189,6 @@ def fig_waterfall(waterfall: pd.DataFrame, path: Path) -> Path:
     end = int(waterfall.loc[waterfall.step == "9_final", "n"].sum())
     ax.set_title(f"Data cleaning: {start:,} → {end:,} records")
     ax.set_xlabel("Records affected (log scale)")
-    from matplotlib.patches import Patch
     ax.legend(handles=[Patch(color=viz.SERIES[7], label="Row removed"), Patch(color=viz.SERIES[3], label="Value set to missing")],
               loc="upper center", bbox_to_anchor=(0.45, -0.1), ncol=2)
     ax.grid(axis="y", visible=False)

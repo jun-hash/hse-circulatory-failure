@@ -1,4 +1,8 @@
-"""발표용 요약 그림: 경보 리드타임, lactate 절제 실험 (output/prediction csv에서 읽음)."""
+"""Task 2 발표용 요약 그림: 경보 리드타임, lactate 절제 실험 (output/prediction csv에서 읽음).
+
+실행: 레포 루트에서 `uv run python scripts/make_slide_figures.py`
+출력: output/figures/pred_lead_time.png, output/figures/pred_ablation_lactate.png
+"""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import numpy as np, pandas as pd, matplotlib.pyplot as plt
 from src import viz

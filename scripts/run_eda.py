@@ -1,3 +1,7 @@
+"""Task 1 EDA만 다시 그리기 (캐시된 events·grid·labels 사용). notebook의 task1_eda.run()과 같은 산출물.
+
+실행: 레포 루트에서 `uv run python scripts/run_eda.py`
+"""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import pandas as pd
 from src import io, eda

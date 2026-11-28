@@ -1,7 +1,8 @@
-"""모든 그림의 공통 스타일. 발표용 그림의 제목·축·범례는 영어 (CLAUDE.md).
+"""모든 Task 그림의 공통 스타일. 발표용 그림의 제목·축·범례는 영어 (CLAUDE.md).
 
 색: 검증된 categorical 팔레트(고정 순서, 순환 금지), 크기는 단일 hue sequential,
 극성은 blue–gray–red diverging. 축과 grid는 옅게, 선은 2px.
+import하면 matplotlib을 Agg backend + 위 스타일로 설정한다.
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ MODEL_NAMES = {"logistic": "Logistic regression", "lightgbm": "LightGBM", "lstm"
 
 
 def apply_style() -> None:
+    """matplotlib rcParams에 프로젝트 공통 스타일을 적용한다."""
     plt.rcParams.update({
         "figure.dpi": 110, "savefig.dpi": 220, "savefig.bbox": "tight", "figure.facecolor": SURFACE,
         "axes.facecolor": SURFACE, "axes.edgecolor": MUTED, "axes.linewidth": 0.8, "axes.labelcolor": INK2,
@@ -37,7 +39,8 @@ def apply_style() -> None:
     })
 
 
-def save(fig, path: Path | str) -> Path:
+def save(fig: plt.Figure, path: Path | str) -> Path:
+    """그림을 저장하고 닫는다. 상위 폴더는 자동 생성."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)

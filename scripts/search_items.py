@@ -1,4 +1,9 @@
-import sys, pandas as pd, re
+"""Task 1 (Phase 1 보조): d_items label·description 정규식 검색 (stay 30개 이상 기록된 itemid만).
+
+실행: `uv run python scripts/search_items.py lactate input:norepinephrine` (테이블:패턴 형식 가능)
+output/cache/item_coverage.parquet가 필요하다.
+"""
+import sys, pandas as pd
 pd.set_option("display.width", 250); pd.set_option("display.max_colwidth", 70); pd.set_option("display.max_rows", 500)
 cov = pd.read_parquet("output/cache/item_coverage.parquet")
 for arg in sys.argv[1:]:

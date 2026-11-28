@@ -1,9 +1,15 @@
-"""원본 5개 테이블 + ConceptMap → EVENTS long table (스펙 §5 S2, §6 C2).
+"""Task 1 EVENTS 생성: 원본 5개 테이블 + ConceptMap → EVENTS long table (스펙 §5 S2, §6 C2).
 
-이 모듈과 io.py만 과제 데이터의 원본 모양을 안다. 아래 단계는 EVENTS 스키마만 본다.
-데이터에서 fit하는 값은 계산하지 않는다 (분할 전 단계).
+- 입력: io.load_tables() 결과, itemid 필터로 읽은 observation, ConceptMap
+- 출력: EVENT_COLUMNS 스키마의 DataFrame (기록 1개 = 행 1개). 다음 단계 refining.refine_events()로 간다.
+- 이 모듈과 io.py만 과제 데이터의 원본 모양을 안다. 아래 단계는 EVENTS 스키마만 본다.
+- 데이터에서 fit하는 값은 계산하지 않는다 (분할 전 단계).
+- 테이블별 처리: observation 숫자 파싱·GCS 텍스트 점수화, input rate 계산·운반 수액 표시,
+  output 소변·irrigant 구분, procedure 시간 정밀도 표시. stay_id가 빈 기록은 시각으로 stay에 붙인다.
 """
 from __future__ import annotations
+
+from typing import Collection
 
 import numpy as np
 import pandas as pd
@@ -16,6 +22,7 @@ EVENT_COLUMNS = ["subject_id", "hadm_id", "stay_id", "source_table", "itemid", "
 
 
 def _empty_like_events(frame: pd.DataFrame) -> pd.DataFrame:
+    """없는 EVENT_COLUMNS 열을 NA로 채우고 열 순서를 맞춘다."""
     for column in EVENT_COLUMNS:
         if column not in frame:
             frame[column] = pd.NA
@@ -44,6 +51,7 @@ def assign_stays(frame: pd.DataFrame, static: pd.DataFrame, time_column: str) ->
 
 
 def observation_events(observation: pd.DataFrame, cmap: ConceptMap) -> pd.DataFrame:
+    """observation 측정값 → EVENTS. 숫자 concept은 파싱, GCS(ordinal_text)는 component별 점수로 바꾼다."""
     pieces = []
     obs = observation.rename(columns={"charttime": "event_time"})
     for name, spec in cmap.by_table("observation").items():
@@ -69,7 +77,7 @@ def observation_events(observation: pd.DataFrame, cmap: ConceptMap) -> pd.DataFr
     return _empty_like_events(out)
 
 
-def carrier_mask(inp: pd.DataFrame, fluid_itemids) -> pd.Series:
+def carrier_mask(inp: pd.DataFrame, fluid_itemids: Collection[int]) -> pd.Series:
     """수액 기록 중 약물 희석액·운반 수액: 같은 stay(또는 입원)에서 수액이 아닌 input 기록과 시작·끝 시각이 정확히 같은 행.
     실측: crystalloid 투여 행의 88%(부피 60%)가 이 경우이고 중앙값 50 mL (소생 수액 아닌 행은 253 mL)."""
     adm = inp[inp.record_type.eq("administration").fillna(False)]
@@ -81,6 +89,7 @@ def carrier_mask(inp: pd.DataFrame, fluid_itemids) -> pd.Series:
 
 
 def input_events(inp: pd.DataFrame, cmap: ConceptMap, static: pd.DataFrame) -> pd.DataFrame:
+    """input 투여 기록 → EVENTS. 승압제 rate(mcg/min, units/min)와 수액 rate(mL/h)를 계산하고 운반 수액을 표시한다."""
     item_concept = cmap.item_to_concept("input")
     fluid_ids = set(cmap.concept_itemids("crystalloid")) | set(cmap.concept_itemids("colloid"))
     carrier = carrier_mask(inp, fluid_ids)
@@ -122,6 +131,7 @@ def input_events(inp: pd.DataFrame, cmap: ConceptMap, static: pd.DataFrame) -> p
 
 
 def output_events(out: pd.DataFrame, cmap: ConceptMap) -> pd.DataFrame:
+    """output 소변 기록 → EVENTS. irrigant 포함 배출량과 irrigant 주입량은 feature로 구분한다 (grid에서 차감)."""
     spec = cmap.concepts["urine"]
     ids = cmap.concept_itemids("urine")
     part = out[out.itemid.isin(ids)].copy().rename(columns={"charttime": "event_time"})
@@ -135,6 +145,7 @@ def output_events(out: pd.DataFrame, cmap: ConceptMap) -> pd.DataFrame:
 
 
 def procedure_events(proc: pd.DataFrame, cmap: ConceptMap, static: pd.DataFrame) -> pd.DataFrame:
+    """procedure 기록 → EVENTS. 날짜만 있는 기록과 시각 미상 기록은 time_precision으로 표시한다."""
     item_concept = cmap.item_to_concept("procedure")
     part = proc[proc.itemid.isin(item_concept)].copy()
     part = assign_stays(part, static, "starttime")
@@ -149,6 +160,7 @@ def procedure_events(proc: pd.DataFrame, cmap: ConceptMap, static: pd.DataFrame)
 
 
 def build_events(tables: dict[str, pd.DataFrame], observation: pd.DataFrame, cmap: ConceptMap) -> pd.DataFrame:
+    """4개 소스의 EVENTS를 합치고 열 dtype을 고정한다 (id는 Int64/int64, 시간은 datetime64[us], 문자열은 category)."""
     static = tables["static"]
     pieces = [observation_events(observation, cmap),
               input_events(tables["input"], cmap, static),

@@ -15,9 +15,8 @@ slides/node_modules/
 slides/render/
 slides/package-lock.json
 
-# 공개 저장소에서 제외: 수업 자료(저작권), 환자 단위 결과(과제 데이터 원본에서 파생)
+# 공유용: 강의 자료 PDF와 환자 단위 행이 있는 산출물은 올리지 않는다 (파이프라인이 다시 만든다)
 docs/*.pdf
 output/splits/patient_splits.csv
-output/phenotyping/assignments.csv
-output/phenotyping_cf/assignments.csv
-output/rl/dose_difference_by_stay.csv
+output/**/assignments.csv
+output/**/*_by_stay.csv

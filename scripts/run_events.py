@@ -1,5 +1,10 @@
+"""Task 1 EVENTS 생성 + 정제만 실행 (pipeline.run_preprocessing의 앞부분).
+
+실행: 레포 루트에서 `uv run python scripts/run_events.py [observation_itemids.json]`
+출력: output/cache/events_refined.parquet, output/eda/refining_waterfall.csv
+"""
 import sys, pathlib, time; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-import pandas as pd, yaml
+import yaml
 from src import io
 from src.preprocessing.concept_mapping import load_concept_map
 from src.preprocessing.events import build_events
