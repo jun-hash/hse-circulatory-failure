@@ -1,0 +1,19 @@
+﻿variable,All stays,CF onset,No CF onset
+"ICU stays, n","7,340","2,494","4,846"
+"Patients, n","4,000","2,097","2,752"
+"Age, median [IQR]",66 [56–76],67 [57–77],66 [55–76]
+"Male, %",59.9,59.6,60.0
+"Emergency admission, %",90.0,87.7,91.2
+"ICU type: cardio, %",33.9,41.7,29.9
+"ICU type: medical, %",24.4,24.3,24.5
+"ICU type: surg_trauma, %",23.2,20.0,24.9
+"ICU type: med_surg, %",13.8,11.7,14.9
+"ICU type: neuro, %",4.3,1.9,5.5
+"ICU type: other, %",0.4,0.4,0.4
+"Congestive heart failure, %",38.2,41.0,36.8
+"Renal disease, %",27.8,26.5,28.5
+"Chronic pulmonary disease, %",28.8,25.8,30.3
+"Diabetes with complication, %",15.7,14.9,16.1
+"Severe liver disease, %",8.8,13.0,6.6
+"ICU LOS hours, median [IQR]",71 [37–150],108 [55–228],57 [32–115]
+"In-hospital death (death_adm), %",16.9,29.6,10.4

@@ -1,0 +1,927 @@
+<title>HSE Circulatory Failure Pipeline Spec</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: sticky TOC sidebar + single reading column; stacks to one column under 960px. */
+  :root {
+    --bg: #f8f8f6; --surface: #ffffff; --fg: #1d1b19; --muted: #6b655f; --border: #e4e1dd;
+    --code-bg: #efedea; --pre-bg: #1d1b19; --pre-fg: #f4f2ef;
+    --accent: #1f5fbf; --accent-bg: #ebf2fd;
+    --ok: #15803d; --ok-bg: #dcf5e4; --warn: #9a5b00; --warn-bg: #fdf0d5; --bad: #b42318; --bad-bg: #fde4e1;
+    --mark: #fbe98a; --mark-fg: #1d1b19; --hatch: #c9c4be;
+    --sans: "Inter", -apple-system, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #141312; --surface: #1d1b1a; --fg: #ebe8e4; --muted: #a39d96; --border: #34302c;
+    --code-bg: #2a2724; --pre-bg: #0d0c0b; --pre-fg: #ebe8e4;
+    --accent: #79a6f2; --accent-bg: #1a2741;
+    --ok: #5ccf86; --ok-bg: #133222; --warn: #f0b84a; --warn-bg: #3a2b0c; --bad: #f2867a; --bad-bg: #3e1814;
+    --mark: #5b4b0b; --mark-fg: #fff4c2; --hatch: #4a4540; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #141312; --surface: #1d1b1a; --fg: #ebe8e4; --muted: #a39d96; --border: #34302c;
+    --code-bg: #2a2724; --pre-bg: #0d0c0b; --pre-fg: #ebe8e4;
+    --accent: #79a6f2; --accent-bg: #1a2741;
+    --ok: #5ccf86; --ok-bg: #133222; --warn: #f0b84a; --warn-bg: #3a2b0c; --bad: #f2867a; --bad-bg: #3e1814;
+    --mark: #5b4b0b; --mark-fg: #fff4c2; --hatch: #4a4540; color-scheme: dark }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.68; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 48px; max-width: 1320px; margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); align-self: start; max-height: 100vh; overflow-y: auto; padding-block: 32px; font-size: 13px; }
+  nav.toc h4 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  nav.toc a { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; color: var(--fg); text-decoration: none; border-radius: 4px; }
+  nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-bg); color: var(--accent); outline: none; }
+  .legend { font-size: 12px; color: var(--muted); margin-top: 20px; line-height: 1.8; }
+  main { min-width: 0; max-width: 920px; padding-block: 40px 96px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -.015em; text-wrap: balance; }
+  h2 { font-size: 22px; margin: 60px 0 16px; padding-bottom: 8px; border-bottom: 2px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; text-wrap: balance; }
+  h2 .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  h3 { font-size: 17px; margin: 30px 0 10px; text-wrap: balance; }
+  h4 { font-size: 14px; margin: 18px 0 6px; }
+  p { margin: 8px 0; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 3px 0; }
+  a { color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+  .pill-ok { background: var(--ok-bg); color: var(--ok); }
+  .pill-warn { background: var(--warn-bg); color: var(--warn); }
+  .pill-bad { background: var(--bad-bg); color: var(--bad); }
+  h2 .pill { margin-left: auto; }
+  code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+  pre { background: var(--pre-bg); color: var(--pre-fg); padding: 14px 18px; border-radius: 8px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; margin: 8px 0; }
+  pre code { background: none; color: inherit; padding: 0; font-size: inherit; overflow-wrap: normal; }
+  .tbl { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 11px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--code-bg); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  mark.ambiguous { background: var(--mark); color: var(--mark-fg); padding: 1px 5px; border-radius: 3px; font-weight: 500; }
+  mark.ambiguous::before { content: "❓ "; }
+  .review-box { background: var(--accent-bg); border-left: 4px solid var(--accent); padding: 12px 16px; margin: 18px 0; border-radius: 0 6px 6px 0; }
+  .review-box h4 { margin: 0 0 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+  .callout-bad { background: var(--bad-bg); border-left: 4px solid var(--bad); padding: 12px 16px; margin: 18px 0; border-radius: 0 6px 6px 0; }
+  .callout-bad h4 { margin: 0 0 4px; color: var(--bad); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
+  .goal { font-size: 16.5px; font-weight: 600; padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .fig { overflow-x: auto; margin: 18px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .fig svg { display: block; min-width: 720px; width: 100%; height: auto; }
+  .fig figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  svg text { font-family: var(--sans); fill: var(--fg); }
+  svg .t-muted { fill: var(--muted); }
+  svg .t-accent { fill: var(--accent); }
+  svg .t-bad { fill: var(--bad); }
+  svg .box { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+  svg .box-accent { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.5; }
+  svg .box-warn { fill: var(--warn-bg); stroke: var(--warn); stroke-width: 1.5; }
+  svg .box-ok { fill: var(--ok-bg); stroke: var(--ok); stroke-width: 1.5; }
+  svg .box-bad { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 1.5; }
+  svg .line { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  svg .line-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  svg .grid { stroke: var(--border); stroke-width: 1; }
+  svg .arrowhead { fill: var(--muted); }
+  svg .hatch { fill: url(#hatch); stroke: var(--bad); stroke-width: 1; }
+  svg .hatch-line { stroke: var(--hatch); stroke-width: 2; }
+  .seam, .contract, .flow, .qa { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+  .seam { border-left: 4px solid var(--accent); }
+  .seam .title { font-family: var(--mono); font-weight: 700; color: var(--accent); margin: 0; font-size: 14px; }
+  .seam .sub { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+  .seam h5, .contract h5 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .seam.later { border-left-color: var(--warn); }
+  .seam.later .title { color: var(--warn); }
+  .flow { border-top: 4px solid var(--accent); }
+  .flow > h3 { margin-top: 6px; color: var(--accent); }
+  .slot { margin: 12px 0; padding-left: 12px; border-left: 3px solid var(--border); }
+  .slot > h4 { margin: 0 0 4px; font-size: 13px; }
+  .qa .q { font-weight: 600; color: var(--accent); margin: 0 0 6px; }
+  .qa .a { margin: 0; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .two > div { min-width: 0; }
+  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; font-size: 13.5px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    nav.toc { position: static; max-height: none; padding-block: 24px 0; border-bottom: 1px solid var(--border); }
+    nav.toc .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    main { padding-block: 24px 64px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="layout">
+<nav class="toc" aria-label="Spec sections">
+  <h4>Spec sections</h4>
+  <div class="links">
+    <a href="#s0">0. Overview <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s1">1. Requirements <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s2">2. Policy &amp; Rules <span class="pill pill-ok">결정됨</span></a>
+    <a href="#s3">3. Error Handling <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s4">4. Architecture <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s5">5. Seams <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s6">6. Contracts <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s7">7. Core Flows <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s8">8. End-to-End <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s9">9. Testing <span class="pill pill-ok">구현됨</span></a>
+    <a href="#s10">10. Senior Review <span class="pill pill-ok">반영됨</span></a>
+    <a href="#s11">11. Open Questions <span class="pill pill-ok">해결</span></a>
+  </div>
+  <div class="legend">
+    <span class="pill pill-ok">완료</span> · <span class="pill pill-warn">초안</span> · <span class="pill pill-bad">결정 필요</span><br>
+    <mark class="ambiguous">노란 표시</mark> = 승인 필요한 열린 결정 (§11에 모두 있음)
+  </div>
+</nav>
+
+<main>
+<h1>HSE Final Project: Circulatory Failure 파이프라인 스펙</h1>
+<div class="meta">Spec · 2026-11-21 · 고려대 IMEN 헬스시스템엔지니어링 기말 프로젝트 · 범위: Phase 0–7 전체 (§5·§6 동결은 Phase 0–3까지)</div>
+
+<!-- ============================================================ -->
+<h2 id="s0"><span class="num">0.</span> Overview <span class="pill pill-ok">구현됨</span></h2>
+
+<div class="review-box"><h4>구현 후 업데이트 (2026-11-21)</h4>파이프라인을 끝까지 구현했다. 스펙과 달라진 점:
+(1) 라벨은 Hyland 3-state 대신 2-state를 주 분석으로 썼다. 3-state는 양성 0.24%라 학습이 불가능해 민감도 분석으로 남겼다.
+(2) DPSOM·DQN은 돌리지 않았고, 대신 WDR과 현재 상태별 층화 분석을 추가했다.
+(3) 리뷰 반영: 순환부전 코호트 표현형(onset 후 12h), 운반 수액 분리, 경보 리드타임 2h·4h recall, 중간 보상 민감도, lactate feature 절제 실험을 추가했다. 제출일 12/15 확정. 결과와 근거는 레포의 <code>report.md</code>와 <code>docs/decisions.md</code>에 있다.</div>
+
+<h3>Problem</h3>
+<p>과제는 6개 parquet(EHR, MIMIC 계열, 환자 4,000 / ICU stay 7,340)에서 타깃 질환 하나를 정해 Task 1–4(데이터 준비, 예측, 표현형, MDP 치료 정책)를 한 파이프라인으로 수행하는 것이다. 실습 코드(<code>practice_reference/</code>)는 거의 그대로 재사용할 수 있지만, <strong>입력 스키마가 완전히 다르다</strong>. 실습 데이터는 <code>item_identifiers</code>에 concept가 이미 매핑돼 있었고 <code>rate</code>, <code>weight_kg</code>, <code>recorded_time</code>, <code>specimen_id</code>, <code>record_kind</code> 같은 열이 있었다. 과제 데이터에는 이 열이 하나도 없다. io만 고쳐서는 돌지 않으므로, 이 스펙은 <strong>원본 테이블 → 실습 코드가 기대하는 events 프레임</strong>으로 바꾸는 어댑터 경계와, 실습 기본값 중 프로젝트 hard rule을 깨는 항목을 중심에 둔다.</p>
+
+<h3>Goal</h3>
+<p class="goal">6개 parquet에서 circulatory failure용 1시간 grid를 leakage 없이 만들고, 그 위에서 예측(LR·LightGBM·DL ≥1), 표현형, MDP 정책을 근거와 bootstrap 95% CI와 함께 산출해 report.md, notebook.ipynb, 영어 발표 그림으로 제출한다.</p>
+
+<h3>Out of scope</h3>
+<ul>
+  <li>외부 데이터셋 검증, 실시간 배포, 5분 grid 재현 (Hyland 원 논문은 5분 grid)</li>
+  <li><code>practice_reference/</code>, <code>dataset/</code> 수정. 필요한 코드는 <code>src/</code>로 복사해서 고친다</li>
+  <li>AKI 등 다른 타깃 (대안으로 decisions.md에만 기록)</li>
+  <li>발표 슬라이드 파일 자체 (그림만 <code>output/figures/slides/</code>에 생성)</li>
+</ul>
+
+<h3>Schedule (12/2 제출 가정, 보수적)</h3>
+<p>제출일이 12/2인지 12/15인지 확인 중이다. 짧은 쪽에 맞춰 잡고, 12/15로 확정되면 컷 라인 아래 항목을 되살린다.</p>
+<figure class="fig">
+<svg viewBox="0 0 880 250" role="img" aria-label="Phase schedule from Nov 21 to Dec 2">
+  <defs><marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+  <g>
+    <!-- day columns: x = 150 + i*60, i=0..11 (11/21..12/2) -->
+    <line x1="150" y1="34" x2="150" y2="222" class="grid"/><line x1="210" y1="34" x2="210" y2="222" class="grid"/><line x1="270" y1="34" x2="270" y2="222" class="grid"/><line x1="330" y1="34" x2="330" y2="222" class="grid"/><line x1="390" y1="34" x2="390" y2="222" class="grid"/><line x1="450" y1="34" x2="450" y2="222" class="grid"/><line x1="510" y1="34" x2="510" y2="222" class="grid"/><line x1="570" y1="34" x2="570" y2="222" class="grid"/><line x1="630" y1="34" x2="630" y2="222" class="grid"/><line x1="690" y1="34" x2="690" y2="222" class="grid"/><line x1="750" y1="34" x2="750" y2="222" class="grid"/><line x1="810" y1="34" x2="810" y2="222" class="grid"/>
+    <text x="180" y="24" text-anchor="middle" font-size="12" class="t-muted">11/21</text><text x="240" y="24" text-anchor="middle" font-size="12" class="t-muted">22</text><text x="300" y="24" text-anchor="middle" font-size="12" class="t-muted">23</text><text x="360" y="24" text-anchor="middle" font-size="12" class="t-muted">24</text><text x="420" y="24" text-anchor="middle" font-size="12" class="t-muted">25</text><text x="480" y="24" text-anchor="middle" font-size="12" class="t-muted">26</text><text x="540" y="24" text-anchor="middle" font-size="12" class="t-muted">27</text><text x="600" y="24" text-anchor="middle" font-size="12" class="t-muted">28</text><text x="660" y="24" text-anchor="middle" font-size="12" class="t-muted">29</text><text x="720" y="24" text-anchor="middle" font-size="12" class="t-muted">30</text><text x="780" y="24" text-anchor="middle" font-size="12" class="t-muted">12/1</text><text x="840" y="24" text-anchor="middle" font-size="12" class="t-bad" font-weight="600">12/2</text>
+  </g>
+  <text x="10" y="52" font-size="12.5">P0 env · smoke</text><rect x="152" y="40" width="56" height="18" rx="4" class="box-accent"/>
+  <text x="10" y="76" font-size="12.5">P1 concept map</text><rect x="182" y="64" width="146" height="18" rx="4" class="box-warn"/><text x="334" y="77" font-size="11" class="t-bad">◆ gate</text>
+  <text x="10" y="100" font-size="12.5">P2 refine · EDA · grid</text><rect x="332" y="88" width="116" height="18" rx="4" class="box-accent"/>
+  <text x="10" y="124" font-size="12.5">P3 labels</text><rect x="420" y="112" width="88" height="18" rx="4" class="box-warn"/><text x="514" y="125" font-size="11" class="t-bad">◆ gate</text>
+  <text x="10" y="148" font-size="12.5">P4 prediction</text><rect x="482" y="136" width="176" height="18" rx="4" class="box-warn"/><text x="664" y="149" font-size="11" class="t-bad">◆ gate</text>
+  <text x="10" y="172" font-size="12.5">P5 phenotyping</text><rect x="602" y="160" width="86" height="18" rx="4" class="box-accent"/>
+  <text x="10" y="196" font-size="12.5">P6 MDP policy</text><rect x="660" y="184" width="118" height="18" rx="4" class="box-accent"/>
+  <text x="10" y="220" font-size="12.5">P7 package · report</text><rect x="752" y="208" width="116" height="18" rx="4" class="box-ok"/>
+</svg>
+<figcaption>Phase별 일정. ◆ = CLAUDE.md가 지정한 사용자 승인 게이트(P1 concept 목록, P3 라벨, P4 예측). 승인이 하루 늦으면 이후 bar가 그대로 밀린다.</figcaption>
+</figure>
+<div class="callout-bad">
+  <h4>컷 라인 (12/2 확정 시)</h4>
+  유지: LR, LightGBM, DL 1개(GRU-D 또는 LSTM), KMeans, tabular MDP + policy iteration + WIS. ·
+  잘라냄: Transformer, 두 번째 DL, DPSOM/T-DPSOM, DQN, WDR. 12/15로 확정되면 이 순서대로 되살린다.
+</div>
+
+<h3>Glossary</h3>
+<div class="tbl"><table>
+<thead><tr><th>용어</th><th>정의</th></tr></thead>
+<tbody>
+<tr><td><code>stay</code></td><td>ICU 재원 1건 (<code>stay_id</code>). grid, 라벨, onset은 모두 stay 단위. 분할만 subject 단위.</td></tr>
+<tr><td><code>concept</code></td><td>임상 변수 1개 (예: lactate). 하나 이상의 itemid를 묶는다. 매핑은 <code>config/concept_map.yaml</code>이 유일한 출처.</td></tr>
+<tr><td><code>events</code></td><td>concept가 붙은 원본 기록의 long-format 표. 실습 코드의 입력 스키마와 호환 (§6 C2).</td></tr>
+<tr><td><code>grid</code></td><td>stay × 1시간 구간의 정규 시계열. 각 행의 <code>timestamp</code>는 구간 끝 시각.</td></tr>
+<tr><td><code>CF state</code></td><td>각 grid 시점의 현재 순환부전 상태: 1 / 0 / unknown(모호 포함).</td></tr>
+<tr><td><code>onset</code></td><td>stay에서 CF state가 처음 1이 되는 시점 (incident, §2.3).</td></tr>
+<tr><td><code>eligible time</code></td><td>예측을 내는 시점 t. CF state(t)=0으로 확정되고 t &lt; onset인 시점만.</td></tr>
+<tr><td><code>label track</code></td><td>라벨 계산에만 쓰는 열 (미래 정보가 들어간 lactate 보간 등). 모델 입력으로 절대 넘어가지 않음.</td></tr>
+<tr><td><code>NE-eq</code></td><td>norepinephrine-equivalent 승압제 용량 (mcg/kg/min).</td></tr>
+<tr><td><code>gate</code></td><td>Phase 끝에서 멈추고 숫자·그림 경로·decisions.md 추가분을 보고한 뒤 승인을 기다리는 지점.</td></tr>
+</tbody></table></div>
+
+<div class="review-box"><h4>리뷰 시 확인할 점</h4>일정이 현실적인가? 12/2 기준 컷 라인에 동의하는가?</div>
+
+<!-- ============================================================ -->
+<h2 id="s1"><span class="num">1.</span> Requirements <span class="pill pill-ok">구현됨</span></h2>
+
+<h3>User stories</h3>
+<ul>
+  <li><strong>US-1.</strong> 채점자(교수·조교)로서, 요구사항 항목마다 근거와 결과 위치를 report.md에서 바로 찾고 싶다. 그래야 감점 없이 확인할 수 있다.</li>
+  <li><strong>US-2.</strong> 발표자로서, Task 2–4 결과를 영어 그림 몇 장으로 15분 안에 설명하고 싶다. 그래야 전처리 설명은 짧게, 모델·해석은 길게 할 수 있다.</li>
+  <li><strong>US-3.</strong> 프로젝트 오너(준선)로서, concept 목록·라벨·예측 결과를 각 게이트에서 숫자로 검토하고 승인하고 싶다. 그래야 leakage나 라벨 오류를 늦게 발견하지 않는다.</li>
+  <li><strong>US-4.</strong> 재현하는 사람으로서, notebook.ipynb를 위에서 아래로 한 번 실행해 같은 숫자를 얻고 싶다 (seed 383).</li>
+</ul>
+
+<h3>Acceptance criteria (PDF 요구사항 → 산출물)</h3>
+<div class="tbl"><table>
+<thead><tr><th>#</th><th>Given</th><th>When</th><th>Then</th></tr></thead>
+<tbody>
+<tr><td>AC-1</td><td>d_items와 5개 테이블</td><td>Phase 1 완료</td><td>concept ≥25개, static·observation·input·output·procedure 각 ≥1개, concept마다 문헌 근거와 itemid 선택 근거가 <code>output/concept_candidates.csv</code>와 decisions.md에 있음</td></tr>
+<tr><td>AC-2</td><td>선택된 concept</td><td>EDA 실행</td><td>concept별 비율·min·max·median·IQR·mean·std, 결측률, 측정 빈도·간격 표와 그림</td></tr>
+<tr><td>AC-3</td><td>원본 events</td><td>정제 실행</td><td>outlier·중복·시간 오류·불일치(SBP&lt;DBP) 각각의 규칙이 config에 있고, 단계별 레코드 수 waterfall 표가 있음</td></tr>
+<tr><td>AC-4</td><td>정제된 events</td><td>grid 생성</td><td>1시간 간격 정규 시계열 <code>output/grid.parquet</code>, forward-fill은 과거 방향·concept별 최대 시간 이내</td></tr>
+<tr><td>AC-5</td><td>grid</td><td>라벨 생성</td><td>onset 정의(문헌), horizon 8h, eligible time 규칙, stay·시점 단위 positive 비율, onset 분포 그림</td></tr>
+<tr><td>AC-6</td><td>train/val/test</td><td>예측 학습</td><td>LR + 트리 + DL ≥1, test 전체(비발병 stay 포함)에서 AUROC·AUPRC·recall·precision + 95% CI</td></tr>
+<tr><td>AC-7</td><td>학습된 모델</td><td>사후 분석</td><td>calibration(reliability, Brier, ECE), subgroup 5종, 해석(LR 계수, LightGBM SHAP)</td></tr>
+<tr><td>AC-8</td><td>grid</td><td>표현형</td><td>모델·입력 창 선택 근거, k 근거, silhouette, 클러스터별 비율, 임상 특성 표, stability, 임상 활용 방안</td></tr>
+<tr><td>AC-9</td><td>CF 코호트</td><td>MDP</td><td>state·action·reward·decision interval·terminal·discount 정의, 풀이, action 분포, 의사 정책과 비교, 임상 타당성·한계·추가 근거 논의</td></tr>
+<tr><td>AC-10</td><td>전체 코드</td><td>제출</td><td>config/ dataset/ output/ src/ notebook.ipynb, pyproject.toml+uv.lock, report.md (4개 항목) 구조</td></tr>
+<tr><td>AC-11</td><td>notebook.ipynb</td><td>Restart &amp; Run All</td><td>에러 없이 끝나고 metrics.csv가 커밋된 값과 일치</td></tr>
+</tbody></table></div>
+
+<h3>HANDOFF.md가 놓친 요구사항 (PDF·데이터에서 확인)</h3>
+<div class="tbl"><table>
+<thead><tr><th>출처</th><th>내용</th><th>반영 위치</th></tr></thead>
+<tbody>
+<tr><td>detailed p.11</td><td>"Prioritize Tasks 2–4", 전처리는 단순하게 유지하고 발표에서 짧게</td><td>§0 컷 라인, §7 F2는 최소 규칙만</td></tr>
+<tr><td>detailed p.5</td><td><code>dx_*</code>는 입원 중 생긴 질환을 포함할 수 있음 (예: 입원 후 뇌졸중)</td><td>§2.6: 예측 feature에서 제외 (leakage)</td></tr>
+<tr><td>detailed p.6</td><td>stay_id/hadm_id 결측 = 외래·비ICU·미매칭 기록. 실측: observation 18,173,921행, input 1,859,450행(40%), procedure 197,722행이 stay_id 없음</td><td>§2.6 null stay 규칙</td></tr>
+<tr><td>detailed p.6</td><td>charttime이 [admittime, dischtime] 밖인데 hadm_id가 붙은 시간 오류</td><td>§2.5 시간 오류</td></tr>
+<tr><td>detailed p.7</td><td>input outlier는 amount뿐 아니라 rate로 판단, 겹치는 기록 검토</td><td>§2.5 input 규칙</td></tr>
+<tr><td>detailed p.9</td><td>procedure <code>is_date</code>=날짜만 앎, value 1 = 구간 동안 시행</td><td>§2.6 procedure 규칙</td></tr>
+<tr><td>guideline p.4 vs 강의</td><td>PDF는 4개 테이블 각 ≥1, 강의는 static 포함 5개. 엄격한 쪽(5개)을 따름</td><td>AC-1</td></tr>
+<tr><td>guideline p.3 vs detailed p.3</td><td>d_items "2557 ids" vs "36,365 ids". 실측 36,365행. 2557은 실제 사용되는 id 수일 가능성</td><td>Phase 0에서 5개 테이블의 distinct itemid 수로 확인</td></tr>
+<tr><td>데이터 실측</td><td><code>static</code>에 weight 열 없음 (height만). NE-eq(mcg/kg/min)와 MDP 용량 bin에 체중 필수</td><td>§2.7, weight concept 필수</td></tr>
+<tr><td>데이터 실측</td><td>input에 rate 열 없음 (amount, starttime, endtime만). <code>is_instant</code>=True가 2,571,200행(56%)이고 endtime은 +30초 placeholder</td><td>§2.5 rate 계산 규칙</td></tr>
+<tr><td>데이터 실측</td><td><code>record_type=order</code> 819,205행 = <code>unknown_time=both</code> 819,205행 (교차표로 같은 집합 확인)</td><td>§2.5 order 제외</td></tr>
+<tr><td>환경 실측</td><td>시스템 python3는 3.10.13인데 실습 pin(numpy 2.3.5, pandas 3.0.1)은 3.11 이상 필요</td><td>§4 환경: uv + Python 3.12 고정</td></tr>
+</tbody></table></div>
+
+<!-- ============================================================ -->
+<h2 id="s2"><span class="num">2.</span> Business Logic &amp; Policy <span class="pill pill-ok">결정됨</span></h2>
+
+<h3>2.1 Leakage 불변식 (hard rule, 어기면 결과 무효)</h3>
+<div class="tbl"><table>
+<thead><tr><th>#</th><th>불변식</th><th>강제 위치</th><th>검사 (§9)</th></tr></thead>
+<tbody>
+<tr><td>L1</td><td>train/val/test는 <code>subject_id</code> 단위로 나뉘고 서로 겹치지 않는다</td><td><code>splits.make_splits</code></td><td>교집합 = ∅ assert</td></tr>
+<tr><td>L2</td><td>train에서만 fit: TrainStats(체중 median), 모델 입력 결측 대입값, scaler, outlier 분위수(데이터 기반일 때), KMeans 중심, 용량 bin 경계, calibrator(val), threshold(val)</td><td>각 fit 함수가 <code>subject_ids</code> 인자를 필수로 받음</td><td>fit에 들어간 subject ⊆ train assert</td></tr>
+<tr><td>L3</td><td>feature는 시점 t 이전(≤ t) 정보만. forward-fill은 과거 방향, concept별 최대 유지시간 이내</td><td><code>timeline.build_timelines</code></td><td>t 이후 기록을 지운 복사본으로 다시 만든 feature가 같음</td></tr>
+<tr><td>L4</td><td>label track 열(<code>lbl_*</code>)은 모델 입력에 들어가지 않는다</td><td><code>prepare_prediction_inputs</code></td><td>입력 열 이름에 <code>lbl_</code>, <code>dx_</code>, <code>death</code>, <code>outtime</code> 없음 assert</td></tr>
+<tr><td>L5</td><td>예측 시점은 onset 이전만 (incident only, include_current=false)</td><td><code>labels.build_labels</code></td><td>eligible 행의 timestamp &lt; first_onset assert</td></tr>
+<tr><td>L6</td><td>결측을 0이나 "없음"으로 바꾸지 않는다 (§2.4의 명시적 예외만 허용)</td><td>refining, timeline</td><td>urine·lab 열에 기록 없는 구간이 NaN인지 확인</td></tr>
+</tbody></table></div>
+
+<h3>2.2 Circulatory failure 정의 (Hyland 2020 → 1시간 grid 변형)</h3>
+<p>원문(Article 7, Methods "Circulatory state annotation")은 5분 grid에서 45분 창 중 30분 이상 조건을 만족해야 상태를 부여한다. 아래는 1시간 grid로 옮긴 제안이다.</p>
+<div class="tbl"><table>
+<thead><tr><th>구성 요소</th><th>Hyland 2020 원문</th><th>우리 1h 변형 (제안)</th></tr></thead>
+<tbody>
+<tr><td>Lactate</td><td>arterial + venous, 측정 사이 보간. 2 mmol/L를 넘나들면 6h 미만 간격만 선형 보간, 아니면 앞뒤 최대 3h fill. stay 시작·끝은 정상값이면 무한 fill, 비정상이면 3h. <strong>이 보간은 미래 정보를 쓰므로 라벨에만 사용</strong></td><td>같은 규칙을 시간 단위로 구현해 <code>lbl_lactate</code>에 둔다 (label track). 모델 feature용 lactate는 별도로 과거 방향 fill만.</td></tr>
+<tr><td>MAP</td><td>≤ 65 mmHg, 측정 방식(침습/비침습) 병합</td><td>시간 구간 내 유효 MAP의 median. 침습(itemid 6)이 있으면 침습 우선, 없으면 비침습. <code>MAP_h ≤ 65</code></td></tr>
+<tr><td>승압제/강심제</td><td>vasoactive/inotropic 투여 중</td><td>구간 60분 중 ≥30분 동안 승압제·강심제 infusion이 active (30/45 비율에 가장 가까운 1h 근사)</td></tr>
+<tr><td>임계값</td><td>본문 도입부 "≥2", Methods "&gt;2"로 표기가 다름</td><td><code>lbl_lactate ≥ 2</code> (HANDOFF·실습 config와 동일). 문헌 표기 차이를 report에 기록</td></tr>
+<tr><td>상태</td><td>CF / not CF / unknown·모호 (부분 충족은 모호)</td><td><mark class="ambiguous">3-state(원문) vs 2-state 중 무엇을 쓸까 (Q4)</mark> 제안: 원문 3-state. <code>CF=1</code>: lactate≥2 &amp; (MAP≤65 or 승압제). <code>CF=0</code>: lactate&lt;2 &amp; MAP&gt;65 &amp; 승압제 없음. 그 외(데이터 없음, 부분 충족) = unknown</td></tr>
+</tbody></table></div>
+
+<h3>2.3 라벨링 규칙</h3>
+<figure class="fig">
+<svg viewBox="0 0 880 250" role="img" aria-label="Label timeline: lookback, horizon, onset and excluded region">
+  <defs>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" class="hatch-line"/></pattern>
+    <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
+  </defs>
+  <!-- time axis: x = 60 + h*20, h = 0..38 -->
+  <line x1="60" y1="200" x2="840" y2="200" class="line" marker-end="url(#ah2)"/>
+  <text x="60" y="222" font-size="11" class="t-muted" text-anchor="middle">intime</text>
+  <text x="840" y="222" font-size="11" class="t-muted" text-anchor="end">ICU hours →</text>
+  <!-- onset at h=30 -> x=660 -->
+  <line x1="660" y1="40" x2="660" y2="200" stroke-width="2" style="stroke: var(--bad)"/>
+  <text x="660" y="32" font-size="12.5" text-anchor="middle" class="t-bad" font-weight="600">first onset (CF 0→1)</text>
+  <rect x="662" y="44" width="170" height="150" class="hatch"/>
+  <text x="747" y="124" font-size="12" text-anchor="middle" class="t-bad" font-weight="600">excluded</text>
+  <text x="747" y="140" font-size="11" text-anchor="middle" class="t-muted">no prediction after onset</text>
+  <!-- row A: t=14h -> x=340; lookback 2..14 -> 100..340; horizon 14..22 -> 340..500 -->
+  <text x="20" y="72" font-size="12" font-weight="600">t₁</text>
+  <rect x="100" y="60" width="240" height="18" rx="3" class="box-accent"/><text x="220" y="73" font-size="11" text-anchor="middle" class="t-accent">lookback 12h</text>
+  <rect x="340" y="60" width="160" height="18" rx="3" class="box"/><text x="420" y="73" font-size="11" text-anchor="middle">horizon 8h</text>
+  <text x="512" y="73" font-size="12" class="t-muted">label 0 (onset beyond 8h)</text>
+  <!-- row B: t=24h -> x=540; lookback 12..24 -> 300..540; horizon 24..32 -> 540..700 -->
+  <text x="20" y="112" font-size="12" font-weight="600">t₂</text>
+  <rect x="300" y="100" width="240" height="18" rx="3" class="box-accent"/><text x="420" y="113" font-size="11" text-anchor="middle" class="t-accent">lookback 12h</text>
+  <rect x="540" y="100" width="160" height="18" rx="3" class="box-warn"/><text x="600" y="113" font-size="11" text-anchor="middle">horizon 8h</text>
+  <text x="300" y="138" font-size="12" class="t-muted">label 1 (onset ∈ (t, t+8h])</text>
+  <!-- row C: t=34h -> x=740 -->
+  <text x="20" y="178" font-size="12" font-weight="600">t₃</text>
+  <circle cx="740" cy="172" r="6" style="fill: var(--bad)"/>
+  <text x="600" y="176" font-size="12" class="t-bad" text-anchor="end">not eligible</text>
+</svg>
+<figcaption>t₁은 음성, t₂는 양성, t₃는 onset 이후라 제외. 각 t에서 모델은 [t−12h, t] 구간만 본다.</figcaption>
+</figure>
+<ul>
+  <li><strong>eligible time t</strong>: grid 시점 중 <code>CF(t)=0</code>(unknown 아님), <code>t &lt; first_onset</code>, <code>t ≥ intime + 1h</code>. lookback이 12h보다 짧은 초반 시점도 포함하고 padding과 길이 feature로 처리한다.</li>
+  <li><strong>label</strong>: <code>first_onset ∈ (t, t+8h]</code>이면 1. 아니고 <code>t+8h ≤ outtime</code>이면 0. 퇴실·사망으로 8h를 다 관찰하지 못하고 onset도 없으면 label 없음(NA, 제외)이고 개수를 보고한다.</li>
+  <li><strong>미래 창의 unknown 상태</strong>: Hyland 규칙을 따른다. 현재 시점이 unknown이면 제외하지만, 미래 8h 창에 unknown 시간이 섞여 있어도 관찰된 onset이 없고 follow-up이 끝났으면 0이다. 실습 <code>labels.py</code>는 미래 창에 unknown이 하나라도 있으면 NA로 둔다. 3-state에서는 이 규칙이 음성을 크게 줄이므로 쓰지 않는다. 대신 행마다 <code>future_unknown_hours</code>를 남겨, 실습 규칙(=0인 행만 사용)으로 바꾼 민감도 분석을 할 수 있게 한다.</li>
+  <li><strong>onset 정의</strong>: <mark class="ambiguous">첫 onset만 쓸까, 회복 후 재발도 쓸까 (Q5)</mark> 제안: <strong>첫 onset만</strong> (CLAUDE.md "onset 이후 시점 제외"와 일치). Hyland 원문은 회복 후 다시 "not CF"가 된 시점도 예측 대상에 넣는다. 실습 <code>labels.py</code>도 모든 0→1 전이를 event로 세고 회복 후 state 0 행을 eligible로 남기므로, 그대로 쓰면 이 규칙과 어긋난다. <code>labels.py</code>를 수정해 첫 onset 이후를 잘라낸다.</li>
+  <li><strong>stay 시작부터 CF</strong>(첫 known state가 1): eligible 시점 0개. 개수를 "prevalent at admission"으로 따로 보고한다.</li>
+  <li><strong>사망 라벨</strong>(Task 3 특성, Task 4 reward): <code>death_adm</code>. <code>death_record_conflict=True</code> 55 stay는 Task 3 사망률 계산과 Task 4 코호트에서 제외하고, 예측(Task 2)에는 남긴다. 예측 라벨이 사망 정보를 쓰지 않기 때문이다.</li>
+</ul>
+
+<h3>2.4 결측 정책 (테이블별)</h3>
+<div class="tbl"><table>
+<thead><tr><th>대상</th><th>기록 없음의 의미</th><th>처리</th></tr></thead>
+<tbody>
+<tr><td>observation (vital, lab)</td><td>측정 안 함 (값 0 아님)</td><td>NaN 유지 → concept별 최대 시간까지 과거 방향 fill → 그 뒤 NaN + <code>_observed</code>, <code>_elapsed</code> 지표. DL은 mask, LR은 train median 대입 + 결측 지표, LightGBM은 NaN 그대로</td></tr>
+<tr><td>output (urine)</td><td>"소변 없음" 아님 (PDF p.8)</td><td>구간에 기록이 없으면 <code>urine_ml = NaN</code> (실습 <code>timeline.py</code>가 이미 <code>urine_count==0 → NaN</code>)</td></tr>
+<tr><td>input (승압제, 수액)</td><td>원칙상 "투여 없음"이 아님 (PDF p.8)</td><td><mark class="ambiguous">유일한 예외로 둘까 (Q6)</mark> 제안: ICU 안에서 infusion은 기록이 의무이므로, <strong>stay에 input 기록이 하나라도 있으면</strong> 그 stay의 승압제·수액 무기록 구간 = 0 (Hyland·Komorowski와 같은 가정). input 기록이 전혀 없는 stay는 해당 열 NaN. 이 예외 없이는 CF 정의의 "승압제 없음"을 판정할 수 없다</td></tr>
+<tr><td>procedure (환기, RRT, culture)</td><td>시행 안 했거나 기록 누락</td><td>active 구간 지표는 위 input과 같은 규칙 (stay에 procedure 기록이 있으면 0, 없으면 NaN)</td></tr>
+<tr><td>CF state 판정에 필요한 MAP·lactate</td><td>판정 불가</td><td>unknown (practice의 <code>assume_condition_absent</code>를 쓰지 않고 <code>keep_unknown</code>)</td></tr>
+<tr><td>SOFA·GCS 성분</td><td>측정 안 함</td><td><mark class="ambiguous">실습 기본값 유지 여부 (Q7)</mark> 실습은 <code>sofa.missing_component_score: 0</code>, <code>gcs.unmeasured: normal</code>로 결측을 정상으로 간주한다. 제안: SOFA는 feature에서 빼고 성분 변수를 직접 쓴다. 쓴다면 결측 성분 수를 같이 넣는다</td></tr>
+</tbody></table></div>
+
+<h3>2.5 정제 규칙 (input·시간)</h3>
+<ul>
+  <li><strong>order 행</strong> (<code>record_type=order</code>, 819,205행 = <code>unknown_time=both</code> 전부): 실제 투여가 확인되지 않았고 시각도 모른다. grid·용량·MDP action에서 <strong>제외</strong>하고 waterfall에 기록한다.</li>
+  <li><strong>is_instant=True</strong> (2,571,200행): endtime은 +30초 placeholder이므로 rate를 계산하지 않는다. amount는 starttime이 속한 시간 구간에 bolus로 넣는다. 승압제 bolus는 NE-eq rate에 넣지 않고 <code>vaso_bolus</code> 지표로만 둔다.</li>
+  <li><strong>unknown_time=end</strong> (13,365행, 모두 administration): 종료 시각이 불확실하다. rate를 계산하지 않고 amount를 시작 구간에 넣는다. 승압제면 해당 구간 rate = NaN.</li>
+  <li><strong>rate</strong>: <code>rate = amount / (endtime − starttime)</code>. events 단계에서는 체중 없이 계산한다: 승압제 <code>mcg/min = amount_mg × 1000 / minutes</code>, vasopressin <code>units/min</code>. 체중으로 나눈 NE-eq(mcg/kg/min)는 train 통계로 체중 결측을 채울 수 있는 grid 단계(S5)에서 계산한다 (§2.7). rate outlier는 concept별 상한(문헌)으로 판정해 <code>set_missing</code>. 수액은 amount와 rate 모두 검사한다 (예: 2,000 mL/1분은 outlier, 2,000 mL/10시간은 정상).</li>
+  <li><strong>겹치는 infusion</strong>: 같은 stay·같은 약물에서 구간이 겹치면 별도 투여로 보고 rate를 합한다. 단 시작·끝·amount가 모두 같으면 exact duplicate로 1개만 남긴다.</li>
+  <li><strong>reversed interval</strong> (endtime &lt; starttime): 제외하고 개수 기록.</li>
+  <li><strong>시간 오류</strong>: charttime/starttime이 해당 hadm의 [admittime, dischtime] 밖이면 제외. grid에는 [intime, outtime] 안의 기록만 쓴다. creatinine baseline처럼 ICU 이전 기록이 필요한 경우만 예외로 한다.</li>
+  <li><strong>중복</strong>: 같은 (stay, concept, charttime, value) = exact → 1개 남김. 같은 시각에 값이 다르면(같은 concept의 여러 itemid 병합 등) median. <code>recorded_time</code>이 없으므로 실습의 <code>latest_recorded</code> 규칙은 쓸 수 없다.</li>
+  <li><strong>불일치</strong>: 같은 시각 SBP &lt; DBP, 또는 MAP이 [DBP, SBP] 밖이면 그 시각의 세 값 모두 <code>set_missing</code>.</li>
+</ul>
+
+<h3>2.6 테이블별 특수 규칙</h3>
+<ul>
+  <li><strong>observation.value는 문자열</strong>: 숫자 파싱. <code>&lt;0.5</code>처럼 부등호가 붙은 censored 값은 경계값을 유지한다 (실습 <code>censored_numeric: retain_bound</code>). 파싱 실패는 NaN으로 두고 개수를 기록한다. charttime은 ns 정밀도이고 다른 테이블은 us이므로 로드 시 us로 통일한다.</li>
+  <li><strong>stay_id 결측</strong>: observation·procedure는 grid에서 제외하고, baseline(ICU 이전 creatinine 등)에만 hadm/subject 단위로 쓴다. input은 hadm_id로 stay에 붙인다 (실습의 admission_groups 방식). 이때 시간이 stay의 [intime, outtime]과 겹치는 부분만 쓴다.</li>
+  <li><strong>동맥/정맥 구분</strong>: <code>specimen_id</code>가 없으므로 d_items label/description의 "arterial", "venous" 토큰으로 판정한다. lactate는 Hyland처럼 둘 다 쓰고, PaO2는 arterial만 쓴다.</li>
+  <li><strong>procedure</strong>: <code>is_date=True</code>는 시각을 모르므로 grid active 지표에서 제외하고 stay 단위 "시행 여부"에만 쓴다. value는 1을 시행으로 보고, 그 외 값의 분포는 Phase 1에서 확인한다.</li>
+  <li><strong>static</strong>: <code>dx_*</code>는 입원 중 생긴 질환을 포함할 수 있어 <strong>예측 feature에서 제외</strong>한다. Task 3 클러스터 특성 표에는 사후 기술용으로만 쓴다. Charlson 동반질환(<code>myocardial_infarction</code>~<code>severe_liver_disease</code>)은 입원 전 정보이므로 feature로 쓴다.</li>
+  <li><strong>urine</strong>: 2317(Foley), 2318, 2319, 2323, 2372의 합. 2378(GU irrigant + urine)은 같은 stay의 irrigant 투입량을 빼서 소변만 남긴다. irrigant itemid는 Phase 1에서 d_items로 찾는다. 차감 결과가 음수면 NaN.</li>
+</ul>
+
+<h3>2.7 NE-equivalent와 체중</h3>
+<ul>
+  <li>계수는 실습 <code>timeline.py</code> 값을 기본으로 한다: NE 1, epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 (units/min당). 문헌(Komorowski 2018, Goradia 2021) 대조는 Phase 1에서 하고 decisions.md에 기록한다.</li>
+  <li><strong>체중은 필수 concept</strong>이다. stay별 체중 = Admission weight(3020 kg, 3021 lbs→kg) → Daily weight(257) → Weight for input therapy(2558) 순으로 첫 유효값을 쓴다. 범위는 20–400 kg. 이 관측 체중은 events(S2)가 만들고 없으면 NaN으로 둔다. 셋 다 없으면 <mark class="ambiguous">체중 없는 stay 처리 (Q8)</mark> 제안: <strong>S5에서</strong> train 성별 median(<code>TrainStats</code>)을 대입하고 <code>weight_imputed</code> 플래그를 둔다. 분할 전에 median을 계산하지 않기 위해서다.</li>
+</ul>
+
+<h3>2.8 Concept 후보 (Phase 1 시작점, 37개)</h3>
+<p>itemid는 data_profile.md와 PDF 예시로 이미 확인된 것만 적었다. 나머지는 Phase 1에서 d_items 검색으로 찾는다 (§7 F1). 근거 약어: <b>H</b> Hyland 2020 (Art.7), <b>S</b> SOFA (Vincent 1996), <b>K</b> Komorowski 2018, <b>S3</b> Sepsis-3 (Singer 2016), <b>KD</b> KDIGO / Tomašev 2019 (Art.6), <b>C</b> Charlson.</p>
+<div class="tbl"><table>
+<thead><tr><th>table</th><th>concept</th><th>확인된 itemid</th><th>근거</th><th>역할</th></tr></thead>
+<tbody>
+<tr><td>static</td><td>age, gender, height, admission context (admission_type, icu_type), Charlson comorbidities</td><td>열</td><td>H, C</td><td>feature, subgroup</td></tr>
+<tr><td>observation</td><td>MAP</td><td>6 (+ 비침습 병합)</td><td>H</td><td>라벨, feature</td></tr>
+<tr><td>observation</td><td>lactate</td><td>391, 1271 (+ venous)</td><td>H</td><td>라벨, feature</td></tr>
+<tr><td>observation</td><td>heart rate · SBP · DBP · CVP</td><td>2 · 4 · 5 · 10 (+ 비침습)</td><td>H</td><td>feature</td></tr>
+<tr><td>observation</td><td>resp rate · SpO2 · temperature · GCS</td><td>검색</td><td>H, S</td><td>feature</td></tr>
+<tr><td>observation</td><td>creatinine · BUN · platelets · bilirubin · WBC</td><td>creatinine 1377, 39 / 나머지 검색</td><td>S, KD</td><td>feature</td></tr>
+<tr><td>observation</td><td>pH · PaO2 · FiO2 · bicarbonate · potassium · hemoglobin · glucose</td><td>검색</td><td>H, S</td><td>feature</td></tr>
+<tr><td>observation</td><td>weight</td><td>3020, 3021, 257, 2558</td><td>K</td><td>NE-eq, 용량 정규화</td></tr>
+<tr><td>input</td><td>vasopressor (NE-eq)</td><td>NE 970, 2065 · PE 966, 1211, 2089 · AVP 979, 2195 · EPI 953, 1794 · DA 962, 1790</td><td>H, K</td><td>라벨, feature, MDP action</td></tr>
+<tr><td>input</td><td>inotrope (dobutamine, milrinone)</td><td>검색</td><td>H</td><td>라벨, feature</td></tr>
+<tr><td>input</td><td>crystalloid fluid · blood transfusion · antibiotic</td><td>검색</td><td>K, S3</td><td>feature, MDP action(수액)</td></tr>
+<tr><td>output</td><td>urine output</td><td>2317, 2318, 2319, 2323, 2372 · 2378(irrigant 차감)</td><td>S, KD</td><td>feature</td></tr>
+<tr><td>procedure</td><td>invasive ventilation · RRT · blood culture</td><td>검색</td><td>S, S3</td><td>feature</td></tr>
+</tbody></table></div>
+<p>개수: static 5 + observation 23 + input 5 + output 1 + procedure 3 = 37 (요구 ≥25, Phase 1 후보 ≥30 충족). itemid 검색 결과 기록이 너무 성기면 같은 개념의 다른 itemid를 합치거나 concept를 뺀다 (강의 노트).</p>
+
+<div class="review-box"><h4>리뷰 시 확인할 점</h4>§2.2의 3-state 제안, §2.3의 첫 onset만 쓰는 규칙, §2.4의 input 무기록 = 0 예외. 이 세 가지가 positive 비율을 가장 크게 바꾼다.</div>
+
+<!-- ============================================================ -->
+<h2 id="s3"><span class="num">3.</span> Error Handling <span class="pill pill-ok">구현됨</span></h2>
+<p>파이프라인에서 실패는 두 종류다. <strong>stop</strong>은 예외를 던지고 Phase를 멈춘다. <strong>flag</strong>는 값을 NaN으로 바꾸거나 행을 빼고, 그 개수를 waterfall이나 qa 표에 남긴다.</p>
+<div class="tbl"><table>
+<thead><tr><th>조건</th><th>처리</th><th>기록 위치</th></tr></thead>
+<tbody>
+<tr><td>로드한 테이블 행 수 ≠ data_profile.md</td><td>stop (<code>SchemaMismatchError</code>)</td><td>Phase 0 보고</td></tr>
+<tr><td>필수 열 누락·dtype 불일치</td><td>stop</td><td>Phase 0 보고</td></tr>
+<tr><td>concept_map.yaml의 itemid가 d_items에 없거나 table이 틀림</td><td>stop (<code>ConceptMapError</code>)</td><td>Phase 1</td></tr>
+<tr><td>concept 수 &lt; 25, 또는 5개 테이블 중 하나가 0개</td><td>stop</td><td>Phase 1</td></tr>
+<tr><td>단위를 알 수 없음·변환 규칙 없음</td><td>flag: <code>set_missing</code></td><td><code>output/eda/refining_waterfall.csv</code></td></tr>
+<tr><td>값이 문헌 범위 밖</td><td>flag: <code>set_missing</code></td><td>waterfall (concept별 개수)</td></tr>
+<tr><td>파싱 실패, reversed interval, 입퇴원 밖 시각</td><td>flag: 행 제외</td><td>waterfall</td></tr>
+<tr><td>체중 없음</td><td>flag: train median + <code>weight_imputed</code></td><td>qa 표</td></tr>
+<tr><td>split 교집합, train 밖 subject로 fit, 금지 열이 입력에 있음 (L1–L5)</td><td>stop (<code>LeakageError</code>)</td><td>§9 leakage 점검 표</td></tr>
+<tr><td>시점 positive 비율이 0.5–15% 밖, 또는 stay positive 비율이 3–40% 밖</td><td>gate에서 멈추고 라벨 오류부터 조사</td><td>Phase 3 보고</td></tr>
+<tr><td>test AUROC ≥ 0.95</td><td>gate에서 멈추고 leakage부터 조사 (CLAUDE.md)</td><td>Phase 4 보고</td></tr>
+<tr><td>MPS에서 torch 연산 실패</td><td>cpu로 fallback, 경고 기록</td><td><code>output/run_log.txt</code></td></tr>
+</tbody></table></div>
+<p>positive 비율 범위는 sanity check용 휴리스틱이다. Hyland는 5분 grid 시점의 3.1%가 양성이었다. 1시간 grid와 첫 onset 규칙에서는 이 값이 달라질 수 있으므로, 범위 밖이면 바로 실패로 보지 않고 원인을 먼저 설명한다.</p>
+
+<!-- ============================================================ -->
+<h2 id="s4"><span class="num">4.</span> Architecture <span class="pill pill-ok">구현됨</span></h2>
+
+<figure class="fig">
+<svg viewBox="0 0 880 610" role="img" aria-label="Pipeline module architecture with seams S1 to S10">
+  <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+  <!-- layer 1 -->
+  <rect x="40" y="20" width="250" height="52" rx="6" class="box"/><text x="165" y="42" text-anchor="middle" font-size="13.5" font-weight="600">dataset/*.parquet</text><text x="165" y="60" text-anchor="middle" font-size="11.5" class="t-muted">6 tables, read-only</text>
+  <rect x="590" y="20" width="250" height="52" rx="6" class="box-warn"/><text x="715" y="42" text-anchor="middle" font-size="13.5" font-weight="600">config/concept_map.yaml</text><text x="715" y="60" text-anchor="middle" font-size="11.5" class="t-muted">Phase 1 gate output</text>
+  <!-- layer 2 -->
+  <rect x="40" y="110" width="250" height="52" rx="6" class="box-accent"/><text x="165" y="132" text-anchor="middle" font-size="13.5" font-weight="600">io.load_tables</text><text x="165" y="150" text-anchor="middle" font-size="11.5" class="t-muted">+ read_observation(itemids)</text>
+  <!-- layer 3 -->
+  <rect x="315" y="110" width="250" height="52" rx="6" class="box-accent"/><text x="440" y="132" text-anchor="middle" font-size="13.5" font-weight="600">events.build_events</text><text x="440" y="150" text-anchor="middle" font-size="11.5" class="t-muted">raw → practice EVENTS schema</text>
+  <!-- layer 4 -->
+  <rect x="315" y="200" width="250" height="52" rx="6" class="box-accent"/><text x="440" y="222" text-anchor="middle" font-size="13.5" font-weight="600">refining.refine_events</text><text x="440" y="240" text-anchor="middle" font-size="11.5" class="t-muted">+ waterfall</text>
+  <rect x="40" y="200" width="250" height="52" rx="6" class="box-accent"/><text x="165" y="222" text-anchor="middle" font-size="13.5" font-weight="600">splits.make_splits</text><text x="165" y="240" text-anchor="middle" font-size="11.5" class="t-muted">subject 70/15/15, seed 383</text>
+  <!-- layer 5 -->
+  <rect x="315" y="290" width="250" height="52" rx="6" class="box-accent"/><text x="440" y="312" text-anchor="middle" font-size="13.5" font-weight="600">timeline.build_timelines</text><text x="440" y="330" text-anchor="middle" font-size="11.5" class="t-muted">1h grid, past-only fill</text>
+  <!-- layer 6 -->
+  <rect x="315" y="380" width="250" height="52" rx="6" class="box-accent"/><text x="440" y="402" text-anchor="middle" font-size="13.5" font-weight="600">states + labels</text><text x="440" y="420" text-anchor="middle" font-size="11.5" class="t-muted">CF state, first onset, eligible</text>
+  <!-- layer 7 -->
+  <rect x="40" y="470" width="230" height="52" rx="6" class="box"/><text x="155" y="492" text-anchor="middle" font-size="13.5" font-weight="600">prediction</text><text x="155" y="510" text-anchor="middle" font-size="11.5" class="t-muted">LR · LightGBM · DL</text>
+  <rect x="325" y="470" width="230" height="52" rx="6" class="box"/><text x="440" y="492" text-anchor="middle" font-size="13.5" font-weight="600">phenotyping</text><text x="440" y="510" text-anchor="middle" font-size="11.5" class="t-muted">KMeans</text>
+  <rect x="610" y="470" width="230" height="52" rx="6" class="box"/><text x="725" y="492" text-anchor="middle" font-size="13.5" font-weight="600">reinforcement_learning</text><text x="725" y="510" text-anchor="middle" font-size="11.5" class="t-muted">tabular MDP</text>
+  <!-- layer 8 -->
+  <rect x="315" y="550" width="250" height="44" rx="6" class="box-ok"/><text x="440" y="577" text-anchor="middle" font-size="13.5" font-weight="600">report.md · notebook · figures</text>
+  <!-- arrows -->
+  <path d="M165,72 L165,108" class="line" marker-end="url(#ah3)"/><text x="174" y="94" font-size="12" class="t-accent" font-weight="700">S1</text>
+  <path d="M290,136 L313,136" class="line" marker-end="url(#ah3)"/>
+  <path d="M715,72 L715,100 L520,100 L520,108" class="line" marker-end="url(#ah3)"/><text x="600" y="94" font-size="12" class="t-accent" font-weight="700">S2</text>
+  <path d="M440,162 L440,198" class="line" marker-end="url(#ah3)"/><text x="449" y="184" font-size="12" class="t-accent" font-weight="700">S3</text>
+  <path d="M165,72 L165,90 L30,90 L30,226 L38,226" class="line" marker-end="url(#ah3)"/><text x="14" y="160" font-size="12" class="t-accent" font-weight="700">S4</text>
+  <path d="M440,252 L440,288" class="line" marker-end="url(#ah3)"/><text x="449" y="274" font-size="12" class="t-accent" font-weight="700">S5</text>
+  <path d="M290,240 L300,240 L300,316 L313,316" class="line" marker-end="url(#ah3)"/>
+  <path d="M440,342 L440,378" class="line" marker-end="url(#ah3)"/><text x="449" y="364" font-size="12" class="t-accent" font-weight="700">S6</text>
+  <path d="M400,432 L400,450 L155,450 L155,468" class="line" marker-end="url(#ah3)"/><text x="230" y="444" font-size="12" class="t-accent" font-weight="700">S7</text>
+  <path d="M440,432 L440,468" class="line" marker-end="url(#ah3)"/><text x="449" y="456" font-size="12" class="t-accent" font-weight="700">S8</text>
+  <path d="M480,432 L480,450 L725,450 L725,468" class="line" marker-end="url(#ah3)"/><text x="640" y="444" font-size="12" class="t-accent" font-weight="700">S9</text>
+  <path d="M155,522 L155,572 L313,572" class="line" marker-end="url(#ah3)"/><path d="M440,522 L440,548" class="line" marker-end="url(#ah3)"/><path d="M725,522 L725,572 L567,572" class="line" marker-end="url(#ah3)"/><text x="600" y="566" font-size="12" class="t-accent" font-weight="700">S10</text>
+  <path d="M165,252 L165,460 L120,460 L120,468" class="line" style="stroke-dasharray: 4 3"/><text x="172" y="380" font-size="11" class="t-muted">splits → all fits</text>
+</svg>
+<figcaption>모듈 의존 (위 → 아래). 화살표 번호는 §5 seam 블록 번호. 파란 박스 = 새로 만들거나 크게 고치는 모듈, 흰 박스 = 실습 코드 거의 그대로 재사용. 점선 = 분할 결과가 모든 fit에 주입됨.</figcaption>
+</figure>
+
+<h3>모듈 표</h3>
+<div class="tbl"><table>
+<thead><tr><th>모듈 (src/)</th><th>책임</th><th>의존</th><th>출처</th></tr></thead>
+<tbody>
+<tr><td><code>io.py</code></td><td>5개 테이블 로드, observation은 itemid 필터 읽기, 시간 정밀도 통일</td><td>pyarrow</td><td>practice io를 새 스키마로 재작성</td></tr>
+<tr><td><code>preprocessing/concept_mapping.py</code></td><td>d_items 검색, 후보 통계, <code>concept_map.yaml</code> 로드·검증</td><td>io</td><td>신규 (practice item_mapping 대체)</td></tr>
+<tr><td><code>preprocessing/events.py</code></td><td>raw 테이블 + concept_map → EVENTS (rate, weight, record_kind, gas_specimen 파생)</td><td>io, concept_mapping</td><td>신규 (핵심 어댑터)</td></tr>
+<tr><td><code>preprocessing/refining.py</code></td><td>단위·범위·중복·시간 오류·불일치 처리, waterfall</td><td>events</td><td>practice 수정 (recorded_time·specimen 의존 제거)</td></tr>
+<tr><td><code>preprocessing/splits.py</code></td><td>subject 단위 분할, csv 저장·재사용</td><td>static</td><td>신규 (practice split_patients 대체)</td></tr>
+<tr><td><code>preprocessing/timeline.py</code>, <code>imputation.py</code>, <code>features.py</code></td><td>1h grid, 과거 방향 fill, 구간 feature, NE-eq</td><td>refining, splits</td><td>practice 수정 (fill 상한 config화, train-only 통계)</td></tr>
+<tr><td><code>preprocessing/states.py</code>, <code>labels.py</code></td><td>CF 3-state, label track, 첫 onset, eligible</td><td>timeline</td><td>practice 수정 (lactate 보간, 첫 onset 절단)</td></tr>
+<tr><td><code>modeling/*</code></td><td>예측·평가·진단, 표현형, MDP</td><td>labels, splits</td><td>practice 재사용 + bootstrap CI 추가</td></tr>
+<tr><td><code>visualization.py</code></td><td>EDA·결과 그림 (영어 라벨)</td><td>전부</td><td>practice 재사용</td></tr>
+</tbody></table></div>
+
+<h3>레포 구조와 환경</h3>
+<div class="two">
+<div>
+<pre><code>hse-project/ (이 worktree)
+├─ config/   concept_map.yaml concept.yaml refining.yaml
+│            timeline.yaml feature_generation.yaml
+│            labeling.yaml task.yaml
+├─ dataset/  → ~/Downloads/hse-final-project/dataset (symlink, gitignore)
+├─ practice_reference/ → (symlink, gitignore, 읽기 전용)
+├─ docs/     PDF, 논문, decisions.md, superpowers/specs
+├─ output/   splits/ eda/ figures/ prediction/
+│            phenotyping/ rl/ grid.parquet labels.parquet
+├─ src/      (위 모듈 표)
+├─ tests/    pytest (합성 stay)
+├─ notebook.ipynb  report.md
+└─ pyproject.toml  uv.lock  (.python-version = 3.12)</code></pre>
+</div>
+<div>
+<ul>
+  <li><strong>레포 위치</strong>: <mark class="ambiguous">이 worktree를 제출 레포로 쓸까 (Q1)</mark> 제안: 이 worktree를 레포로 쓰고 <code>dataset/</code>, <code>practice_reference/</code>는 Downloads 폴더로 symlink를 걸어 git에서 제외한다. 509MB를 git에 넣지 않는다. CLAUDE.md, HANDOFF.md, docs/는 복사해서 커밋한다.</li>
+  <li><strong>환경</strong>: <code>uv</code> + Python 3.12. 의존성은 실습 requirements.txt pin + <code>pytest</code>, <code>nbclient</code>. SHAP은 LightGBM <code>pred_contrib=True</code>로 계산해 의존성을 늘리지 않는다.</li>
+  <li><strong>device</strong>: torch는 mps 우선, 실패 시 cpu.</li>
+  <li><strong>캐시</strong>: 무거운 산출물(events, grid)은 parquet로 저장하고 config hash로 재사용한다 (실습 <code>preprocessing_signature</code> 방식).</li>
+</ul>
+</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s5"><span class="num">5.</span> Seams (boundary contracts) <span class="pill pill-ok">구현됨</span></h2>
+<p>§4 화살표 하나당 블록 하나. 파이프라인이라 frozen signature는 함수 시그니처와 <strong>경계를 건너는 표의 스키마</strong>(열, dtype, grain, 불변식)를 같이 박는다. S1–S6은 지금 동결한다. S7–S10은 Phase 1 concept 목록에 따라 feature 열이 바뀌므로 구조만 정하고, Phase 1 승인 후 동결한다.</p>
+
+<div class="seam">
+<p class="title">S1 · dataset → io.load_tables / read_observation</p>
+<p class="sub">raw parquet을 안전하게 읽는 유일한 입구</p>
+<h5>call-site</h5>
+<pre><code>tables = io.load_tables(DATASET_DIR)            # static, d_items, input, output, procedure
+obs = io.read_observation(DATASET_DIR, itemids=cmap.itemids("observation"))</code></pre>
+<h5>frozen signature</h5>
+<pre><code>def load_tables(dataset_dir: Path, subjects: Sequence[int] | None = None) -&gt; dict[str, pd.DataFrame]: ...
+def read_observation(dataset_dir: Path, itemids: Collection[int],
+                     subjects: Sequence[int] | None = None) -&gt; pd.DataFrame: ...</code></pre>
+<h5>계약</h5>
+<ul>
+  <li><b>건너감</b>: 경로, 선택적 subject 목록(스모크용) ↓ / 원본 열 그대로의 DataFrame ↑ (시간 열은 모두 <code>datetime64[us]</code>로 통일)</li>
+  <li><b>소유</b>: io는 stateless. observation은 pyarrow <code>filters=[("itemid","in",...)]</code>로만 읽는다. 전체 읽기 API는 없다</li>
+  <li><b>보장</b>: subjects=None이면 행 수가 data_profile.md와 같다. 다르면 <code>SchemaMismatchError</code></li>
+</ul>
+</div>
+
+<div class="seam">
+<p class="title">S2 · tables + concept_map → events.build_events</p>
+<p class="sub">핵심 어댑터: 새 스키마를 실습 코드가 기대하는 EVENTS 표로 바꾼다</p>
+<h5>call-site</h5>
+<pre><code>cmap = concept_mapping.load_concept_map(CONFIG_DIR / "concept_map.yaml", d_items=tables["d_items"])
+events = events_mod.build_events(tables, obs, cmap)   # EVENTS schema (§6 C2)</code></pre>
+<h5>frozen signature</h5>
+<pre><code>@dataclass(frozen=True)
+class ConceptMap:
+    concepts: Mapping[str, ConceptSpec]          # name → spec
+    def itemids(self, table: TableName) -&gt; frozenset[int]: ...
+
+def build_events(tables: Mapping[str, pd.DataFrame], observation: pd.DataFrame,
+                 cmap: ConceptMap) -&gt; pd.DataFrame: ...   # returns EVENTS</code></pre>
+<h5>계약</h5>
+<ul>
+  <li><b>건너감</b>: 원본 표 + ConceptMap ↓ / EVENTS ↑. 매핑에 없는 itemid 행은 건너오지 않는다</li>
+  <li><b>소유</b>: itemid→concept 지식은 <code>concept_map.yaml</code>만 가진다. 코드에 itemid 상수를 두지 않는다. rate·체중·record_kind 파생은 build_events가 소유한다</li>
+  <li><b>보장</b>: 모든 행에 <code>concept</code>가 있다. 시각을 모르는 행(order, is_date)은 <code>time_precision != "timestamp"</code>로 표시되고 grid가 건너뛴다. 데이터에서 fit하는 값은 하나도 계산하지 않는다 (split 전 단계이므로). 그래서 <code>weight_kg</code>는 관측값만 있고 NaN을 허용한다</li>
+</ul>
+</div>
+
+<div class="seam">
+<p class="title">S3 · events → refining.refine_events</p>
+<p class="sub">값을 지우되 행 이력은 남기는 정제</p>
+<h5>call-site</h5>
+<pre><code>refined, waterfall = refining.refine_events(events, cfg["refining"], cfg["concept"])
+io.save_frame(waterfall, OUT / "eda/refining_waterfall.csv")</code></pre>
+<h5>frozen signature</h5>
+<pre><code>def refine_events(events: pd.DataFrame, refining_cfg: Mapping, concept_cfg: Mapping
+                  ) -&gt; tuple[pd.DataFrame, pd.DataFrame]: ...   # (EVENTS + raw_value/flags, waterfall)</code></pre>
+<h5>계약</h5>
+<ul>
+  <li><b>건너감</b>: EVENTS + 규칙 config ↓ / 정제된 EVENTS(같은 스키마 + <code>raw_value</code>, <code>refine_flag</code>) + waterfall(단계, concept, 행 수) ↑</li>
+  <li><b>소유</b>: 규칙 값(범위, 단위 변환, 중복 정책)은 config만 가진다. 함수 안에 숫자 상수를 두지 않는다</li>
+  <li><b>보장</b>: 행 수는 줄기만 하고, 줄어든 수는 waterfall 합과 정확히 같다. outlier는 값만 NaN으로 바꾼다</li>
+</ul>
+</div>
+
+<div class="seam">
+<p class="title">S4 · static → splits.make_splits</p>
+<p class="sub">모든 fit의 train 범위를 정하는 단일 출처</p>
+<h5>call-site</h5>
+<pre><code>splits = splits_mod.make_splits(tables["static"], seed=383, ratios=(0.70, 0.15, 0.15),
+                                path=OUT / "splits/patient_splits.csv")   # 있으면 읽고, 없으면 생성</code></pre>
+<h5>frozen signature</h5>
+<pre><code>SplitName = Literal["train", "validation", "test"]     # 실습 코드의 split 값과 같은 철자
+
+@dataclass(frozen=True)
+class Splits:
+    train: frozenset[int]; validation: frozenset[int]; test: frozenset[int]   # subject_id
+    def of(self, subject_id: int) -&gt; SplitName: ...
+    def to_frame(self) -&gt; pd.DataFrame: ...          # columns: subject_id, split (실습 함수에 그대로 넘김)
+    def restrict(self, subjects: Collection[int]) -&gt; "Splits": ...   # 스모크용 부분집합
+
+def make_splits(static: pd.DataFrame, seed: int, ratios: tuple[float, float, float],
+                path: Path) -&gt; Splits: ...</code></pre>
+<h5>계약</h5>
+<ul>
+  <li><b>건너감</b>: <strong>전체</strong> static(subject_id만 사용) ↓ / Splits ↑. static은 7,340행이라 스모크에서도 항상 전체로 분할하고, 스모크는 <code>restrict()</code>로 부분집합만 쓴다</li>
+  <li><b>소유</b>: 파일 <code>output/splits/patient_splits.csv</code>와 옆의 <code>split_meta.json</code>(seed, ratios, subject 수, subject 목록 hash)이 원본이다. 파일이 있으면 읽고 meta를 대조한다. 하나라도 다르면 <code>SplitMismatchError</code>로 멈추고, 파일을 덮어쓰지 않는다. 실습의 patient_splits.csv는 쓰지 않는다</li>
+  <li><b>보장</b>: 세 집합은 서로소이고 합집합 = static의 모든 subject (L1). 생성할 때와 읽을 때 둘 다 assert한다. 스모크 실행의 산출물은 <code>output/_smoke/</code>에만 쓴다</li>
+</ul>
+</div>
+
+<div class="seam">
+<p class="title">S5 · refined events + splits → timeline.build_timelines</p>
+<p class="sub">불규칙 기록을 1h grid로. train-only 통계를 밖에서 주입</p>
+<h5>call-site</h5>
+<pre><code>train_stats = timeline.fit_train_stats(refined, tables["static"], subject_ids=splits.train)
+grid = timeline.build_timelines(refined, tables["static"], cfg["timeline"], cmap, train_stats)</code></pre>
+<h5>frozen signature</h5>
+<pre><code>@dataclass(frozen=True)
+class TrainStats:
+    weight_median_kg: Mapping[str, float]      # gender → train median 체중 (§2.7)
+    fitted_on: frozenset[int]                  # subject_id, ⊆ Splits.train (L2 assert 대상)
+
+def fit_train_stats(events: pd.DataFrame, static: pd.DataFrame,
+                    subject_ids: Collection[int]) -&gt; TrainStats: ...      # subject_ids 필수
+def build_timelines(events: pd.DataFrame, static: pd.DataFrame, timeline_cfg: Mapping,
+                    cmap: ConceptMap, train_stats: TrainStats) -&gt; pd.DataFrame: ...   # GRID (§6 C5)</code></pre>
+<h5>계약</h5>
+<ul>
+  <li><b>건너감</b>: 정제 EVENTS, static, ConceptMap(concept별 <code>ffill_hours</code>, <code>aggregation</code>), TrainStats ↓ / GRID ↑. 실습은 <code>(irregular, regular, statistics)</code> 3개를 반환했지만, irregular는 호출자가 이미 가진 events와 같으므로 GRID 하나만 반환한다</li>
+  <li><b>소유</b>: fill 상한은 concept_map의 고정값(<code>ffill_hours</code>)이라 데이터에서 fit하지 않는다. 그래서 실습의 <code>fit_imputation_statistics</code>(frequency 모드용 측정 간격 통계)는 쓰지 않는다. grid에서 train으로 fit하는 값은 체중 median 하나이고, TrainStats가 그 값을 타입으로 들고 다닌다. 구간 집계는 실습의 전역 <code>point_aggregation</code> 대신 concept별 <code>aggregation</code>을 쓴다</li>
+  <li><b>보장</b>: (stay_id, timestamp)가 유일하다. 모든 feature 값은 그 timestamp 이전 기록에서만 나온다 (L3). NE-eq(mcg/kg/min)는 여기서 계산하고, 대입 체중을 쓴 구간은 <code>weight_imputed=True</code>이다. 모델 입력용 결측 대입(LR median, DL scaler)은 여기서 하지 않고 S7이 맡는다</li>
+</ul>
+</div>
+
+<div class="seam">
+<p class="title">S6 · grid → states.annotate_states → labels.build_labels</p>
+<p class="sub">라벨 전용 정보(label track)가 여기서 생기고 여기서 끝난다</p>
+<h5>call-site</h5>
+<pre><code>states = states_mod.annotate_states(grid, refined, cfg["features"])   # CF state + lbl_* 열
+labels = labels_mod.build_labels(states, tables["static"], cfg["labeling"])   # LABELS (§6 C6)</code></pre>
+<h5>frozen signature</h5>
+<pre><code>def annotate_states(grid: pd.DataFrame, events: pd.DataFrame, feature_cfg: Mapping) -&gt; pd.DataFrame: ...
+def build_labels(states: pd.DataFrame, static: pd.DataFrame, labeling_cfg: Mapping) -&gt; pd.DataFrame: ...</code></pre>
+<h5>계약</h5>
+<ul>
+  <li><b>건너감</b>: GRID + 정제 events(lactate 원값) ↓ / STATES(= GRID + <code>cf_state</code>, <code>lbl_lactate</code>, <code>lbl_map</code>, <code>lbl_vaso</code>) ↑ → LABELS ↑</li>
+  <li><b>소유</b>: label track(<code>lbl_*</code>)은 states가 만들고 labels만 읽는다. STATES는 S6 밖으로 나가지 않는다. 하류(S7–S9)에는 LABELS(C6)만 넘어가고, 하류가 필요한 <code>cf_state</code>와 <code>first_onset</code>(alarm 평가, MDP 코호트)도 LABELS에 들어 있다</li>
+  <li><b>보장</b>: eligible 행은 모두 <code>timestamp &lt; first_onset</code>이고 <code>cf_state == 0</code> (L5). label은 {0, 1, NA}. 열 이름은 실습 규약(<code>circulatory_failure_label</code>, <code>circulatory_failure_eligible</code>)을 따라 S7이 이름을 바꾸지 않아도 된다</li>
+</ul>
+</div>
+
+<div class="seam later">
+<p class="title">S7 · grid + labels + splits → prediction (Phase 1 후 동결)</p>
+<pre><code>data = inputs.prepare_prediction_inputs(grid, labels, static, cfg["task"], splits.to_frame())   # 금지 열 assert (L4)
+results = prediction.run_prediction_models(data, cfg["task"], OUT / "prediction")
+evaluation = evaluation_mod.evaluate_predictions(results, labels, cfg["task"], cfg["labeling"], OUT / "prediction")</code></pre>
+<ul><li><b>건너감</b>: feature 열 목록은 concept_map에서 나온다 / 예측 확률(stay, timestamp, model, split). <b>보장</b>: threshold·calibrator는 val, 지표는 test에서만 계산한다.</li>
+<li><b>실습 코드와 다른 점 (src/ 복사본에서 고침)</b>: (1) 실습 <code>prepare_prediction_inputs</code>는 시퀀스 scaler를 사전학습 폴더의 <code>sequence_scaler.parquet</code>에서 읽는다. L2 위반이므로 이 함수 안에서 <code>validation</code>·<code>test</code>를 제외한 train 행으로 mean/std를 fit하도록 바꾸고, <code>config['pretrained']</code> 의존을 지운다. (2) <code>evaluate_alarms</code>는 states에서 0→1 전이를 모두 onset으로 찾는다. LABELS의 <code>first_onset</code> 하나만 쓰도록 바꾼다 (첫 onset 규칙과 일치).</li></ul>
+</div>
+<div class="seam later">
+<p class="title">S8 · grid + splits → phenotyping (Phase 1 후 동결)</p>
+<pre><code>pheno = phenotyping.prepare_phenotypes(grid, static, splits, cfg["task"]["phenotyping"])
+assignments = phenotyping.run_phenotyping(pheno, cfg["task"]["phenotyping"], OUT / "phenotyping")</code></pre>
+<ul><li><b>보장</b>: KMeans·scaler는 train에서 fit하고 val/test는 predict만 한다. 사망률 등 특성은 할당 후에 붙인다.</li></ul>
+</div>
+<div class="seam later">
+<p class="title">S9 · grid + labels + splits → reinforcement_learning (Phase 1 후 동결)</p>
+<pre><code>rl = reinforcement_learning.run_reinforcement_learning(grid, labels, static, splits.to_frame(), cfg["task"], OUT / "rl")</code></pre>
+<ul><li><b>건너감</b>: GRID, LABELS(<code>first_onset</code>로 코호트와 창을 정함), static(death_adm, 충돌 플래그) ↓ / policy, Q, OPE 표 ↑. <b>보장</b>: 상태 클러스터와 용량 bin은 train으로 fit한다. 실습은 ICU 퇴실 시점(<code>at_exit</code>)에서만 terminal을 주지만, 여기서는 궤적 끝에서 준다 (§7 F6).</li></ul>
+</div>
+<div class="seam later">
+<p class="title">S10 · 결과 표 → report / notebook / figures</p>
+<ul><li>report는 <code>output/**/*.csv</code>와 decisions.md만 읽는다. 숫자를 손으로 옮겨 적지 않는다. 그림 제목·축·범례는 영어.</li></ul>
+</div>
+
+<div class="review-box"><h4>리뷰 시 확인할 점</h4>S2가 너무 많은 일을 하지 않는가 (rate·체중·record_kind 파생을 한 곳에 둠)? S5에서 statistics를 밖에서 주입하는 방식이 실습 코드와 충돌하지 않는가?</div>
+
+<!-- ============================================================ -->
+<h2 id="s6"><span class="num">6.</span> Contracts <span class="pill pill-ok">구현됨</span></h2>
+
+<div class="contract">
+<h3 style="margin-top:0">C1 · concept_map.yaml (Phase 1 산출물, ConceptSpec)</h3>
+<pre><code>concepts:
+  lactate:
+    table: observation               # static | observation | input | output | procedure
+    kind: numeric                    # numeric | drug_rate | fluid_volume | output_volume | interval_flag | static
+    itemids: [391, 1271]             # 비어 있으면 안 됨 (static 제외)
+    specimen: any                    # any | arterial (label 토큰으로 판정)
+    unit: mmol/L
+    bounds: [0.1, 40]                # 문헌 근거 있는 생리적 범위
+    ffill_hours: 12                  # 과거 방향 최대 유지시간
+    aggregation: median              # last | mean | median | min | max, 같은 시간 구간 안 여러 값
+    evidence: "Hyland 2020 (Art.7) circulatory state; ..."
+    itemid_rationale: "391(5,804 stays)과 1271(4,564 stays)은 같은 혈중 lactate. 단위·분포가 같으면 병합"
+  vasopressor:
+    table: input
+    kind: drug_rate
+    members: {norepinephrine: [970, 2065], epinephrine: [953, 1794], dopamine: [962, 1790],
+              phenylephrine: [966, 1211, 2089], vasopressin: [979, 2195]}
+    ne_factor: {norepinephrine: 1, epinephrine: 1, dopamine: 0.01, phenylephrine: 0.1, vasopressin: 2.5}</code></pre>
+<div class="tbl"><table>
+<thead><tr><th>검증 (load_concept_map)</th><th>실패 시</th></tr></thead>
+<tbody>
+<tr><td>모든 itemid가 d_items에 있고 지정한 table의 실제 기록에 등장</td><td><code>ConceptMapError</code></td></tr>
+<tr><td>한 itemid가 두 concept에 동시에 속하지 않음</td><td><code>ConceptMapError</code></td></tr>
+<tr><td>concept ≥25, 5개 table 각 ≥1</td><td><code>ConceptMapError</code></td></tr>
+<tr><td>numeric은 unit, bounds, ffill_hours, evidence 필수</td><td><code>ConceptMapError</code></td></tr>
+</tbody></table></div>
+</div>
+
+<div class="contract">
+<h3 style="margin-top:0">C2 · EVENTS (build_events 출력, refine_events 입출력)</h3>
+<p>grain: 원본 기록 1건 = 1행. 실습 코드가 읽는 열 이름을 그대로 쓰고, 원본에 없는 열은 아래처럼 채운다.</p>
+<div class="tbl"><table>
+<thead><tr><th>열</th><th>type</th><th>출처 / 불변식</th></tr></thead>
+<tbody>
+<tr><td><code>subject_id</code></td><td>int64</td><td>not null</td></tr>
+<tr><td><code>hadm_id</code>, <code>stay_id</code></td><td>Int64 (nullable)</td><td>원본. input은 stay_id가 없으면 hadm + 시각으로 stay를 찾음 (§2.6)</td></tr>
+<tr><td><code>source_table</code></td><td>category</td><td>observation | input | output | procedure</td></tr>
+<tr><td><code>itemid</code>, <code>item_key</code></td><td>int64, str</td><td><code>item_key = f"{table}:{itemid}"</code></td></tr>
+<tr><td><code>concept</code>, <code>source_concept</code>, <code>feature</code></td><td>str</td><td>concept_map. source_concept = 하위 개념 (약물명, gcs_eye, map_invasive 등)</td></tr>
+<tr><td><code>record_kind</code></td><td>category</td><td>measurement | administration | order | output | procedure</td></tr>
+<tr><td><code>event_time</code></td><td>datetime64[us]</td><td>charttime 또는 starttime</td></tr>
+<tr><td><code>end_time</code></td><td>datetime64[us]</td><td>endtime. point 기록은 event_time과 같음</td></tr>
+<tr><td><code>recorded_time</code></td><td>datetime64[us]</td><td><strong>원본에 없음</strong> → event_time으로 채움 (available_time 기준 grid는 쓰지 않음)</td></tr>
+<tr><td><code>time_precision</code></td><td>category</td><td>timestamp | date (is_date) | unknown (unknown_time=both)</td></tr>
+<tr><td><code>value</code>, <code>value_text</code></td><td>float64, str</td><td>observation은 문자열 파싱 결과와 원문. input은 amount</td></tr>
+<tr><td><code>unit</code></td><td>str</td><td>원본 unit (정규화는 refining)</td></tr>
+<tr><td><code>rate</code>, <code>rate_unit</code></td><td>float64, str</td><td><strong>파생</strong>: drug_rate·fluid_volume만, §2.5 공식. 체중으로 나누지 않음 (mcg/min, units/min, mL/h). instant·unknown end·order는 NaN</td></tr>
+<tr><td><code>weight_kg</code></td><td>float64, NaN 허용</td><td><strong>파생</strong>: stay별 관측 체중 (§2.7 우선순위). 대입하지 않음</td></tr>
+<tr><td><code>is_instant</code></td><td>bool</td><td>원본</td></tr>
+<tr><td><code>gas_specimen</code></td><td>str</td><td><strong>파생</strong>: d_items label 토큰 (ART | VEN | "")</td></tr>
+</tbody></table></div>
+<p><b>Post</b>: 실습이 쓰던 <code>specimen_id</code>, <code>order_id</code>, <code>status</code>, <code>route</code>, <code>culture_positive</code>는 만들지 않는다. 이 열을 읽는 실습 코드 경로(<code>resolve_specimens</code>, culture_positive 분기)는 <code>src/</code> 복사본에서 제거하거나 우회한다.</p>
+</div>
+
+<div class="contract">
+<h3 style="margin-top:0">C5 · GRID (build_timelines 출력, output/grid.parquet)</h3>
+<div class="tbl"><table>
+<thead><tr><th>열 묶음</th><th>type</th><th>보장</th></tr></thead>
+<tbody>
+<tr><td><code>subject_id, hadm_id, stay_id, timestamp, interval_start, hours_in_stay</code></td><td>키·시간</td><td>(stay_id, timestamp) 유일, timestamp = 구간 끝, 마지막 구간 끝 = outtime</td></tr>
+<tr><td><code>{feature}</code></td><td>float64</td><td>구간 내 aggregation 값 또는 ffill_hours 이내의 과거 값, 아니면 NaN</td></tr>
+<tr><td><code>{feature}_observed / _count / _elapsed</code></td><td>bool / int32 / float64</td><td>그 구간에 실제 측정이 있었는지, 몇 번, 마지막 측정 후 몇 시간</td></tr>
+<tr><td><code>fluid_ml, urine_ml, ne_eq_max, vaso_active, vaso_bolus, ventilated, rrt_active</code></td><td>float64</td><td>구간 합·최대·지표. 결측 규칙은 §2.4. <code>ne_eq_max</code>는 mcg/kg/min</td></tr>
+<tr><td><code>weight_kg, weight_imputed</code></td><td>float64, bool</td><td>관측 체중이 없으면 TrainStats의 성별 median, 플래그 True</td></tr>
+</tbody></table></div>
+</div>
+
+<div class="contract">
+<h3 style="margin-top:0">C6 · LABELS (build_labels 출력, output/labels.parquet)</h3>
+<div class="tbl"><table>
+<thead><tr><th>열</th><th>type</th><th>보장</th></tr></thead>
+<tbody>
+<tr><td><code>stay_id, timestamp</code></td><td>키</td><td>GRID와 1:1</td></tr>
+<tr><td><code>cf_state</code></td><td>Int8 {0,1,NA}</td><td>§2.2 정의. NA = unknown 또는 부분 충족</td></tr>
+<tr><td><code>first_onset</code></td><td>datetime64[us] | NaT</td><td>stay별 상수 = <code>cf_state == 1</code>인 첫 timestamp. 입실부터 CF인 stay도 그 첫 시각을 가진다 (MDP 코호트에 포함). CF가 한 번도 없으면 NaT</td></tr>
+<tr><td><code>circulatory_failure_eligible</code></td><td>bool</td><td>§2.3 규칙. True면 timestamp &lt; first_onset, cf_state == 0</td></tr>
+<tr><td><code>circulatory_failure_label</code></td><td>Int8 {0,1,NA}</td><td>eligible이고 8h 관찰이 끝났을 때만 0/1</td></tr>
+<tr><td><code>future_unknown_hours</code></td><td>float64</td><td>(t, t+8h] 안 unknown 상태 시간 수. 실습식 보수 규칙 민감도 분석용</td></tr>
+<tr><td><code>label_reason</code></td><td>category</td><td>positive | negative | after_onset | unknown_state | incomplete_followup | prevalent_at_admission</td></tr>
+</tbody></table></div>
+<p><b>Errors</b>: 같은 stay에 timestamp 중복 → <code>ValueError</code>. eligible인데 timestamp ≥ first_onset → <code>LeakageError</code>.</p>
+</div>
+
+<p>C3(refine_events)와 C4(make_splits)의 입출력은 §5 S3·S4 블록의 frozen signature와 계약으로 충분하다. 모델링 쪽 계약(S7–S9)은 Phase 1 승인 후 이 섹션에 추가한다.</p>
+
+<!-- ============================================================ -->
+<h2 id="s7"><span class="num">7.</span> Core Flows <span class="pill pill-ok">구현됨</span></h2>
+<div class="tbl"><table>
+<thead><tr><th>Flow</th><th>Phase</th><th>게이트</th><th>주 seam</th></tr></thead>
+<tbody>
+<tr><td>F1 Concept 매핑</td><td>P0–P1</td><td>◆ 사용자 승인</td><td>S1, S2</td></tr>
+<tr><td>F2 정제 · EDA · grid</td><td>P2</td><td>보고</td><td>S3, S4, S5</td></tr>
+<tr><td>F3 CF state · 라벨</td><td>P3</td><td>◆ 사용자 승인</td><td>S6</td></tr>
+<tr><td>F4 예측 · 평가</td><td>P4</td><td>◆ 사용자 승인</td><td>S7</td></tr>
+<tr><td>F5 표현형</td><td>P5</td><td>보고</td><td>S8</td></tr>
+<tr><td>F6 치료 정책 (MDP)</td><td>P6</td><td>보고</td><td>S9</td></tr>
+<tr><td>F7 제출 패키지</td><td>P7</td><td>보고</td><td>S10</td></tr>
+</tbody></table></div>
+
+<div class="flow">
+<h3>F1 · Concept 매핑 (가장 중요한 게이트)</h3>
+<div class="slot"><h4>① 트리거 &amp; 타이밍</h4><p>Phase 0 스모크 통과 직후. 이 flow가 승인되기 전에는 F2 코드를 확정하지 않는다.</p></div>
+<div class="slot"><h4>② 워크플로우</h4><ol>
+<li>§2.8의 37개 후보마다 검색어 목록(영문 동의어, 약어)을 정하고 d_items label·description을 검색한다.</li>
+<li>후보 itemid별로 실제 테이블에서 rows, stays, unit 분포, value p1/p50/p99를 계산한다. observation은 후보 itemid만 필터해서 읽는다.</li>
+<li>같은 개념의 itemid끼리 단위·분포·중복 시각 비율을 비교해 병합 또는 단일 선택을 정한다 (PDF p.4의 creatinine 39/1377 예시처럼).</li>
+<li><code>output/concept_candidates.csv</code>와 <code>config/concept_map.yaml</code> 초안을 만들고 decisions.md에 한 줄씩 추가한다.</li>
+<li>멈추고 보고한다: concept 목록, 테이블별 개수, 커버리지 낮은 concept, 결정이 애매한 itemid.</li>
+</ol></div>
+<div class="slot"><h4>③ 입력 &amp; 출처</h4><p>d_items(36,365행), 5개 테이블의 itemid별 집계, §2.8 후보표, 논문(Art.5–8).</p></div>
+<div class="slot"><h4>④ 주요 결정</h4><p><b>코드(결정론)</b>: 검색, 집계 통계, 단위 분포. <b>사람(위임)</b>: 병합 여부, 최종 목록, 근거 문헌. 판단 기준: 같은 단위·비슷한 분포·같은 specimen이면 병합, 다르면 커버리지 높은 쪽 선택. stay 커버리지가 5% 미만이면 제외 후보로 표시한다.</p></div>
+<div class="slot"><h4>⑤ 에러 &amp; 폴백</h4><p>검색 결과가 0이면 동의어를 넓힌다. 그래도 없으면 concept를 빼고 다른 후보로 채운다 (≥25 유지). input의 승압제 단위가 mg 외(예: mcg)로 섞여 있으면 단위별로 나눠 따로 변환한다.</p></div>
+<div class="slot"><h4>⑥ 동작 결과</h4><p><code>output/concept_candidates.csv</code> (HANDOFF가 정한 열), <code>config/concept_map.yaml</code>, decisions.md 추가 행, 사용자 승인.</p></div>
+<div class="slot"><h4>⑦ 연결</h4><p>C1 검증을 통과한 ConceptMap이 S2로 넘어간다.</p></div>
+</div>
+
+<div class="flow">
+<h3>F2 · 정제 · EDA · grid</h3>
+<div class="slot"><h4>① 트리거 &amp; 타이밍</h4><p>F1 승인 후. 먼저 <code>max_patients=200</code>로 스모크, 그다음 전체 실행.</p></div>
+<div class="slot"><h4>② 워크플로우</h4><ol><li>build_events → refine_events (waterfall).</li><li>EDA: concept별 기술통계, 결측률, 측정 간격 분포, 그림.</li><li>make_splits → train 통계 fit → build_timelines → <code>output/grid.parquet</code>.</li></ol></div>
+<div class="slot"><h4>③ 입력 &amp; 출처</h4><p>EVENTS, <code>refining.yaml</code>, <code>timeline.yaml</code>(grid_hours 1, concept별 ffill_hours), static.</p></div>
+<div class="slot"><h4>④ 주요 결정</h4><p>모두 결정론. 범위·ffill 시간은 concept_map의 문헌 값. 데이터로 정하는 값(측정 간격 median 등)은 train에서만 계산한다.</p></div>
+<div class="slot"><h4>⑤ 에러 &amp; 폴백</h4><p>§3 표. grid 생성이 너무 느리면(전체 약 95만 행) stay 단위 병렬화 또는 벡터화로 바꾸고, 결과가 스모크 출력과 같은지 비교한다.</p></div>
+<div class="slot"><h4>⑥ 동작 결과</h4><p><code>output/eda/*.csv</code>, <code>output/figures/eda_*.png</code>, <code>output/eda/refining_waterfall.csv</code>, <code>output/grid.parquet</code>, <code>output/splits/patient_splits.csv</code>.</p></div>
+<div class="slot"><h4>⑦ 연결</h4><p>S3 → S4 → S5. GRID가 S6, S7, S8, S9의 공통 입력.</p></div>
+</div>
+
+<div class="flow">
+<h3>F3 · CF state · 라벨</h3>
+<div class="slot"><h4>① 트리거 &amp; 타이밍</h4><p>grid 생성 직후. 결과를 보고하고 positive 비율과 onset 분포를 승인받는다.</p></div>
+<div class="slot"><h4>② 워크플로우</h4><ol><li>lactate 원값으로 label track <code>lbl_lactate</code>를 만든다 (Hyland 보간, 미래 사용 허용).</li><li>시간별 <code>lbl_map</code>(median, 침습 우선), <code>lbl_vaso</code>(≥30분 active).</li><li>3-state <code>cf_state</code> → stay별 first_onset → eligible → label.</li><li>요약: stay·시점 단위 positive 비율(split별), label_reason별 개수, onset 시각 분포(ICU 입실 후 시간) 그림.</li></ol></div>
+<div class="slot"><h4>③ 입력 &amp; 출처</h4><p>GRID, 정제 events의 lactate·MAP·승압제 원값, static outtime.</p></div>
+<div class="slot"><h4>④ 주요 결정</h4><p>모두 결정론, 규칙은 §2.2–2.3. 열린 결정은 Q4(3-state), Q5(첫 onset), Q6(input 무기록).</p></div>
+<div class="slot"><h4>⑤ 에러 &amp; 폴백</h4><p>positive 비율이 §3 범위 밖이면 멈추고, stay 몇 개의 타임라인 그림으로 라벨을 직접 확인한다.</p></div>
+<div class="slot"><h4>⑥ 동작 결과</h4><p><code>output/labels.parquet</code>, <code>output/eda/label_summary.csv</code>, <code>output/figures/label_onset_distribution.png</code>.</p></div>
+<div class="slot"><h4>⑦ 연결</h4><p>S6. LABELS의 label·eligible만 S7–S9로 넘어간다.</p></div>
+</div>
+
+<div class="flow">
+<h3>F4 · 예측 · 평가</h3>
+<div class="slot"><h4>① 트리거 &amp; 타이밍</h4><p>F3 승인 후. LR → LightGBM → DL 순서로 돌린다. DL은 <code>max_patients</code>로 스모크 후 전체.</p></div>
+<div class="slot"><h4>② 워크플로우</h4><ol>
+<li>입력: eligible 행, lookback 12h의 last/mean/min/max/slope/count (tabular), 12×F 시퀀스 + mask (DL), static(age, gender, Charlson, admission context).</li>
+<li>학습: train. early stopping·threshold(F1 최대, 실습 <code>select_threshold</code>)·calibrator: val.</li>
+<li>평가: test 전체 eligible 행 (끝까지 발병하지 않는 stay 포함). AUROC, AUPRC, recall, precision.</li>
+<li>CI: <strong>stay 단위 cluster bootstrap</strong> 1,000회 (시점끼리 상관이 있어 행 단위 bootstrap은 CI를 과소추정). 실습에는 없어 새로 만든다.</li>
+<li>event 단위: Hyland식 alarm recall/precision (실습 <code>evaluate_alarms</code>, silence 4h로 구현: 1h grid에서 1h는 억제 효과가 없음).</li>
+<li>사후 분석: reliability diagram, Brier, ECE(10 bin), Platt/isotonic 전후. subgroup: gender, age(&lt;50, 50–64, 65–79, ≥80), icu_type, admission_type, race(묶음). 해석: LR 계수, LightGBM SHAP(global + 환자 1명 timeline).</li>
+</ol></div>
+<div class="slot"><h4>③ 입력 &amp; 출처</h4><p>GRID, LABELS, Splits, <code>task.yaml</code>.</p></div>
+<div class="slot"><h4>④ 주요 결정</h4><p>결정론. 모델 선택 기준은 val AUPRC (양성이 드물어 AUROC보다 정보가 많음, Hyland와 같은 근거). DL 종류: 12/2면 GRU-D 하나 (결측 패턴을 직접 모델링, Che 2018).</p></div>
+<div class="slot"><h4>⑤ 에러 &amp; 폴백</h4><p>AUROC ≥ 0.95 → 멈추고 leakage 점검 (§9). MPS 실패 → cpu. DL이 LR보다 낮으면 그대로 보고하고 원인을 논의한다.</p></div>
+<div class="slot"><h4>⑥ 동작 결과</h4><p><code>output/prediction/metrics.csv</code>(모델 × 지표 × 점추정·CI), calibration·subgroup·SHAP 그림.</p></div>
+<div class="slot"><h4>⑦ 연결</h4><p>S7 (Phase 1 후 동결).</p></div>
+</div>
+
+<div class="flow">
+<h3>F5 · 표현형</h3>
+<div class="slot"><h4>① 트리거 &amp; 타이밍</h4><p>F3 이후. F4와 병렬 가능.</p></div>
+<div class="slot"><h4>② 워크플로우</h4><ol><li>입력 창: <mark class="ambiguous">정적(입실 후 첫 24h 요약) vs 동적(시간별) (Q9)</mark> 제안: <strong>정적, ICU 입실 후 첫 24h 요약</strong> (mean/min/max). PDF 예시는 72h지만 재원 중앙값이 71.5h라 72h로 하면 절반 가까운 stay를 잃는다.</li><li>train으로 scaler + KMeans fit, k = 2–10 범위에서 silhouette, elbow, 임상 해석으로 선택.</li><li>클러스터별 환자 비율, 특성 표(사망률, MAP, lactate, NE-eq, CF 발생률, SOFA 성분, <code>dx_*</code>는 기술용).</li><li>stability: bootstrap 50회와 seed 10개의 ARI.</li><li>임상 활용 방안 3줄.</li></ol></div>
+<div class="slot"><h4>③ 입력 &amp; 출처</h4><p>GRID 첫 24h, static, death_adm (conflict 55 stay 제외).</p></div>
+<div class="slot"><h4>④ 주요 결정</h4><p>k 선택은 결정론 지표 + 사람 판단(해석 가능성). 근거를 decisions.md에 남긴다.</p></div>
+<div class="slot"><h4>⑤ 에러 &amp; 폴백</h4><p>첫 24h 관찰이 12h 미만인 stay는 제외하고 개수를 보고한다 (실습 <code>minimum_observed_hours: 12</code>).</p></div>
+<div class="slot"><h4>⑥ 동작 결과</h4><p><code>output/phenotyping/*.csv</code>, silhouette·elbow·특성 heatmap 그림.</p></div>
+<div class="slot"><h4>⑦ 연결</h4><p>S8. MDP state 클러스터(F6)와는 k와 입력이 달라 별개로 fit한다.</p></div>
+</div>
+
+<div class="flow">
+<h3>F6 · 치료 정책 (MDP)</h3>
+<div class="slot"><h4>① 트리거 &amp; 타이밍</h4><p>F3 이후. CF 코호트가 정해져야 시작할 수 있다.</p></div>
+<div class="slot"><h4>② 워크플로우 (6요소 정의)</h4>
+<dl class="kv">
+<dt>코호트·구간</dt><dd><code>first_onset</code>이 있는 stay(입실부터 CF 포함), [onset − 4h, onset + 48h] ∩ [intime, outtime]. 입원(hadm)당 궤적 1개: 첫 onset이 있는 stay만 쓰고 같은 입원의 다른 stay는 제외해 사망 reward가 두 번 들어가지 않게 한다. conflict 55 stay 제외</dd>
+<dt>decision interval</dt><dd>4h (Komorowski 2018, 실습과 동일)</dd>
+<dt>state</dt><dd>4h 집계 feature의 KMeans 클러스터 (train fit) + 생존·사망 terminal 2개. <mark class="ambiguous">state 수 (Q10)</mark> 제안: 100, 민감도 50·200</dd>
+<dt>action</dt><dd>수액(mL/4h) 5 bin × NE-eq max 5 bin = 25. bin 0 = 투여 없음, 1–4 = train 비영 값의 사분위</dd>
+<dt>reward</dt><dd>terminal: 생존 +100, 사망 −100 (death_adm = 그 입원의 원내 사망). 궤적의 마지막 transition에서 준다. 창이 퇴실 전에 끝나도(onset+48h &lt; outtime) censored가 아니라 그 지점이 terminal이다. Komorowski 2018처럼 결과를 창 끝에 붙이는 방식이고, 실습의 <code>at_exit</code> 조건은 src/ 복사본에서 바꾼다. 중간 reward 0</dd>
+<dt>discount</dt><dd>γ = 0.99</dd>
+</dl>
+<ol><li>train transition으로 P(s'|s,a) 추정. 관측 수가 <code>minimum_action_count</code> 미만인 (s,a)는 제외.</li><li>policy iteration으로 최적 정책.</li><li>평가: action 분포 heatmap(의사 vs 정책), 일치율, test에서 WIS(stay bootstrap CI), 용량 차이별 사망률 U-curve.</li></ol></div>
+<div class="slot"><h4>③ 입력 &amp; 출처</h4><p>GRID(4h 재집계), LABELS의 first_onset, static death_adm, Splits.</p></div>
+<div class="slot"><h4>④ 주요 결정</h4><p>결정론. reward 설계와 코호트 창은 Komorowski 2018과 실습 설정을 근거로 한다.</p></div>
+<div class="slot"><h4>⑤ 에러 &amp; 폴백</h4><p>코호트 transition 수가 너무 적으면(state당 평균 &lt; 20) state 수를 줄인다. WIS 분산이 너무 크면 결과를 그대로 보고하고 한계로 논의한다.</p></div>
+<div class="slot"><h4>⑥ 동작 결과</h4><p><code>output/rl/*.csv</code>, action heatmap, U-curve, OPE 표, report 논의 초안(confounding by indication, OPE 분산, 단일기관, reward 설계, 필요한 추가 근거).</p></div>
+<div class="slot"><h4>⑦ 연결</h4><p>S9 (Phase 1 후 동결).</p></div>
+</div>
+
+<div class="flow">
+<h3>F7 · 제출 패키지</h3>
+<div class="slot"><h4>① 트리거 &amp; 타이밍</h4><p>F4–F6 보고 후, 마감 하루 전.</p></div>
+<div class="slot"><h4>② 워크플로우</h4><ol><li>notebook.ipynb를 빈 커널에서 처음부터 끝까지 실행 (nbclient).</li><li>report.md 4개 항목 + decisions.md 근거표 + leakage 점검 결과.</li><li>발표 그림을 <code>output/figures/slides/</code>에 영어로 생성 (15분 구성: 타깃 1.5, 데이터 2, 예측 4.5, 표현형 3, MDP 3, 결론 1).</li><li>submission.zip (dataset/, practice_reference/ 제외, 조교 확인 후 결정).</li></ol></div>
+<div class="slot"><h4>③ 입력 &amp; 출처</h4><p>output/ 전체, decisions.md.</p></div>
+<div class="slot"><h4>④ 주요 결정</h4><p>report 숫자는 csv에서 읽어 넣는다.</p></div>
+<div class="slot"><h4>⑤ 에러 &amp; 폴백</h4><p>notebook 재실행 시간이 너무 길면 학습된 모델·grid를 캐시에서 읽는 분기를 두고, 캐시 생성 셀은 따로 표시한다.</p></div>
+<div class="slot"><h4>⑥ 동작 결과</h4><p>submission.zip, report.md, notebook.ipynb, 그림.</p></div>
+<div class="slot"><h4>⑦ 연결</h4><p>S10.</p></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s8"><span class="num">8.</span> End-to-End Scenario <span class="pill pill-ok">구현됨</span></h2>
+<p>한 stay가 파이프라인을 지나가는 모습. 숫자는 예시다.</p>
+<ol>
+  <li><b>로드</b>: stay A (subject 17, 재원 40h). static 1행, observation에서 concept itemid만 읽어 MAP 약 40건, lactate 3건.</li>
+  <li><b>events</b>: NE 970 infusion 2건 → rate = amount_mg × 1000 / 분 → 5.8, 10.8 mcg/min. 관측 체중은 3020에서 72 kg. order 행 1건은 <code>time_precision=unknown</code>으로 남아 grid에서 빠진다.</li>
+  <li><b>정제</b>: MAP 1건(값 8)은 범위 밖이라 NaN. 같은 시각 lactate 391과 1271 두 값 → median.</li>
+  <li><b>분할</b>: subject 17 → train.</li>
+  <li><b>grid</b>: 40행. NE-eq = 5.8 / 72 ≈ 0.08, 10.8 / 72 = 0.15 mcg/kg/min. 10h째에 lactate 측정이 없으면 직전 값(6h 전)을 ffill(12h 이내). MAP은 매시간 관측.</li>
+  <li><b>state</b>: 20h에 lbl_lactate 2.6, MAP 62 → <code>cf_state=1</code>. 이전 시간들은 0 → first_onset = 20h.</li>
+  <li><b>라벨</b>: 12h–19h는 label 1 (onset이 8h 안), 1h–11h는 label 0, 20h 이후는 after_onset으로 제외.</li>
+  <li><b>예측</b>: train이라 학습에 쓰인다. test stay였다면 각 eligible 시점의 확률이 metrics와 alarm 평가에 들어간다.</li>
+  <li><b>MDP</b>: onset이 있으므로 코호트 포함. [16h, 40h]를 4h씩 6 step으로 나누고, 마지막 step에서 death_adm에 따른 terminal reward.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s9"><span class="num">9.</span> Testing <span class="pill pill-ok">구현됨</span></h2>
+<h3>자동 테스트 (pytest, 합성 데이터)</h3>
+<div class="tbl"><table>
+<thead><tr><th>대상</th><th>케이스</th></tr></thead>
+<tbody>
+<tr><td>build_events</td><td>instant 행 rate NaN · order 행 time_precision · 체중 우선순위 · lbs→kg · 매핑 밖 itemid 제외</td></tr>
+<tr><td>refine_events</td><td>범위 밖 → NaN · exact 중복 1개 · SBP&lt;DBP 세 값 NaN · waterfall 합 = 줄어든 행 수</td></tr>
+<tr><td>make_splits</td><td>서로소 · 합집합 = 전체 · 같은 seed 같은 결과</td></tr>
+<tr><td>build_timelines</td><td>ffill 상한 초과 시 NaN · 미래 기록 제거 전후 feature 동일 (L3) · urine 무기록 = NaN</td></tr>
+<tr><td>annotate_states / build_labels</td><td>손으로 만든 stay 5개: 무발병, 8h 안 발병, 입실부터 CF, 회복 후 재발, 8h 전에 퇴실. 각 label_reason이 예상과 같음</td></tr>
+<tr><td>bootstrap CI</td><td>stay 단위 재표본 · 고정 seed 재현</td></tr>
+</tbody></table></div>
+<h3>데이터 점검 (실제 데이터, 각 Phase 끝)</h3>
+<ul class="checks">
+  <li>Phase 0: 테이블 행 수 = data_profile.md. distinct itemid 수 기록 (2557 의문 해소).</li>
+  <li>Phase 1: C1 검증 통과, concept ≥25, 테이블별 ≥1.</li>
+  <li>Phase 2: waterfall 합 일치, grid의 (stay, timestamp) 유일.</li>
+  <li>Phase 3: L5 assert, split별 positive 비율 차이 &lt; 1%p (크면 원인 보고).</li>
+  <li>Phase 4: L1, L2, L4 assert. leakage 점검 표 (어떤 assert가 어디서 돌았는지)를 report에 넣는다.</li>
+  <li>Phase 7: Restart &amp; Run All 후 metrics.csv가 커밋본과 같은지 diff.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s10"><span class="num">10.</span> Senior Review <span class="pill pill-ok">반영됨</span></h2>
+<h3>10.1 진입점 워크스루 (발표 대본)</h3>
+<ol>
+  <li><b>진입점</b>: notebook은 위에서 아래로 <code>load_tables → build_events → refine_events → make_splits → build_timelines → annotate_states → build_labels → (prediction | phenotyping | rl)</code>를 부른다. 각 단계는 표 하나를 받아 표 하나를 돌려준다.</li>
+  <li><b>분리</b>: 가장 중요한 경계는 S2다. 과제 데이터의 모양을 아는 코드는 io와 events 두 모듈뿐이다. 그 아래 실습 코드는 EVENTS 스키마만 알고 원본 테이블 이름도 모른다. 두 번째는 S4·S5다. train 범위는 Splits 하나가 정하고, 모든 fit이 그것을 인자로 받는다.</li>
+  <li><b>흐름</b>: 라벨은 미래 정보를 쓸 수 있고 feature는 쓸 수 없다. 이 비대칭은 S6의 label track(<code>lbl_*</code>)으로 분리하고, S7 입구에서 이름 기반 assert로 막는다.</li>
+  <li><b>계약</b>: C2(EVENTS)는 실습 코드가 읽는 열을 모두 채우거나, 못 채우는 열은 코드 경로에서 제거한다고 명시한다. C6(LABELS)는 모든 행에 label_reason을 남겨 positive 비율을 분해해서 설명할 수 있게 한다.</li>
+</ol>
+<p><b>3축 점검</b>. 인터페이스: 각 단계는 시그니처만 보고 호출할 수 있다. 데이터 흐름: 한 방향이고, 숨은 입력은 Splits와 config 두 개이며 둘 다 명시적 인자다. 동작: S2 내부의 rate·체중 파생 규칙은 진입점만으로는 예측할 수 없어 §2.5–2.7에 따로 적었다.</p>
+
+<h3>10.2 Senior Q&amp;A</h3>
+<p>독립 리뷰어가 스펙과 실습 코드를 대조해 낸 질문 8개. 모두 실습 코드에서 사실로 확인했고, 답에 적은 변경은 위 섹션에 이미 반영했다.</p>
+<div class="qa"><p class="q">Q1. 체중 대입이 split보다 먼저 일어난다</p><p class="a"><strong>A.</strong> 맞다. 초안은 S2(분할 전)에서 train median을 쓰게 되어 있었다. 이제 S2는 관측 체중만 만들고 NaN을 허용하며, rate도 체중 없이 mcg/min으로 계산한다. 체중 대입과 mcg/kg/min 환산은 S5에서 <code>TrainStats.weight_median_kg</code>로 한다 (§2.5, §2.7, C2, C5).</p></div>
+<div class="qa"><p class="q">Q2. 앞으로 8h 안에 unknown 상태가 있을 때의 라벨</p><p class="a"><strong>A.</strong> Hyland 규칙을 쓴다. 현재 시점 unknown만 제외하고, 미래 창의 unknown은 관찰된 onset이 없고 follow-up이 끝났으면 음성으로 둔다. 실습 규칙(미래에 unknown이 하나라도 있으면 NA)은 3-state에서 음성을 지나치게 줄인다. 대신 C6에 <code>future_unknown_hours</code>를 추가해 실습 규칙으로 바꾼 민감도 분석을 할 수 있게 했다 (§2.3).</p></div>
+<div class="qa"><p class="q">Q3. S7이 실습 inputs.py와 맞지 않는다</p><p class="a"><strong>A.</strong> 이름은 상류가 맞춘다. C6 열 이름을 <code>circulatory_failure_label/eligible</code>로, split 값을 <code>"validation"</code>으로 바꾸고, <code>Splits.to_frame()</code>이 실습 함수에 그대로 들어가는 표를 만든다. 사전학습 scaler를 읽는 부분은 L2 위반이라, src/ 복사본에서 train 행으로 mean/std를 fit하도록 고친다 (S4, S7, C6).</p></div>
+<div class="qa"><p class="q">Q4. STATES가 S6 밖으로 나간다</p><p class="a"><strong>A.</strong> <code>evaluate_alarms</code>가 states에서 읽는 것은 onset 탐지용 CF 열 하나다. LABELS에 이미 <code>cf_state</code>와 <code>first_onset</code>이 있으므로 S7은 labels를 넘기고, alarm 평가는 <code>first_onset</code>만 쓰도록 고친다. STATES는 이제 S6 밖으로 나가지 않는다 (S6, S7).</p></div>
+<div class="qa"><p class="q">Q5. MDP 코호트는 어디서 정해지나</p><p class="a"><strong>A.</strong> S9 시그니처에 <code>labels</code>를 추가했다. <code>first_onset</code>은 <code>cf_state==1</code>인 첫 timestamp로 정의했으므로, 입실부터 CF인 stay도 값을 가지고 코호트에 들어간다. 이 stay들은 예측에서는 eligible 시점이 없어서 빠진다 (C6, S9, F6).</p></div>
+<div class="qa"><p class="q">Q6. MDP terminal reward의 시점과 대상</p><p class="a"><strong>A.</strong> (a) 창이 퇴실 전에 끝나면 그 창 끝이 terminal이고 death_adm으로 reward를 준다 (Komorowski 2018 방식). 실습의 <code>at_exit</code> 조건은 바꾼다. (b) 입원당 궤적은 하나만 둔다. 첫 onset이 있는 stay만 쓰고 같은 입원의 다른 stay는 빼서, 사망 reward가 두 번 들어가지 않게 한다 (F6).</p></div>
+<div class="qa"><p class="q">Q7. patient_splits.csv가 스모크 실행을 그대로 물려받는다</p><p class="a"><strong>A.</strong> 분할은 static 7,340행 전체로 항상 만들고, 스모크는 <code>Splits.restrict()</code>로 부분집합만 쓴다. 파일 옆 <code>split_meta.json</code>(seed, ratios, subject 수, hash)을 읽을 때 대조해서 다르면 <code>SplitMismatchError</code>로 멈춘다. 합집합 assert는 생성할 때와 읽을 때 둘 다 하고, 스모크 산출물은 <code>output/_smoke/</code>에만 쓴다 (S4).</p></div>
+<div class="qa"><p class="q">Q8. build_timelines의 statistics가 실제로 바꾸는 것</p><p class="a"><strong>A.</strong> 바꾸는 것이 없다. concept별 <code>ffill_hours</code>가 고정이라 실습의 측정 간격 통계는 쓰이지 않으므로 <code>fit_imputation_statistics</code>를 뺐다. grid에서 train으로 fit하는 값은 체중 median 하나뿐이라, 타입이 있는 <code>TrainStats</code>로 바꿨다. 구간 집계는 전역 <code>point_aggregation</code> 대신 concept_map의 concept별 <code>aggregation</code>(last, mean, median, min, max)을 쓴다 (S5, C1).</p></div>
+
+<!-- ============================================================ -->
+<h2 id="s11"><span class="num">11.</span> Open Questions <span class="pill pill-ok">해결</span></h2>
+<p>모든 질문이 해결됐다. 마지막 열이 실제 결정이다 (근거는 <code>docs/decisions.md</code>).</p>
+<div class="tbl"><table>
+<thead><tr><th>#</th><th>질문</th><th>제안</th><th>영향</th><th>결정</th></tr></thead>
+<tbody>
+<tr><td>Q1</td><td>이 worktree(<code>hse-project/skate</code>)를 제출 레포로 쓰고 dataset/, practice_reference/는 Downloads로 symlink할까?</td><td>예. 509MB는 git에 넣지 않음</td><td>Phase 0 시작 조건</td><td>제안대로</td></tr>
+<tr><td>Q2</td><td>제출일 12/2 vs 12/15</td><td>12/2로 계획하고 컷 라인 적용</td><td>DL 수, DPSOM/DQN</td><td>제출일 12/15 확정 → 컷 라인 해제, 5개 예측 모델 모두 학습</td></tr>
+<tr><td>Q3</td><td>submission.zip에 dataset/ 포함 여부</td><td>제외 (조교 답 대기)</td><td>Phase 7</td><td>제외 (조교 확인 대기)</td></tr>
+<tr><td>Q4</td><td>CF state: Hyland 3-state(부분 충족 = 모호, 제외) vs 2-state</td><td>3-state (원문 충실, 근거 강함). 시간이 남으면 2-state를 민감도 분석으로</td><td>positive 비율, eligible 수</td><td><strong>2-state를 주 분석으로 변경</strong>. 3-state는 양성 0.24%라 학습 불가 → 민감도 분석</td></tr>
+<tr><td>Q5</td><td>첫 onset만 vs 회복 후 재발 포함</td><td>첫 onset만 (CLAUDE.md 규칙). 실습 labels.py 수정</td><td>positive 비율, L5</td><td>제안대로 (첫 onset만)</td></tr>
+<tr><td>Q6</td><td>input·procedure 무기록 = 0 예외 (stay에 기록이 있을 때만)</td><td>예외 허용. 없으면 CF 정의 자체가 불가</td><td>CF state, MDP action</td><td>제안대로</td></tr>
+<tr><td>Q7</td><td>실습의 SOFA 결측=0점, GCS 무측정=정상 기본값</td><td>SOFA는 feature에서 빼고 성분 변수를 직접 사용</td><td>feature, hard rule 준수</td><td>제안대로 (SOFA 미사용)</td></tr>
+<tr><td>Q8</td><td>체중이 전혀 없는 stay</td><td>train 성별 median + <code>weight_imputed</code> 플래그</td><td>NE-eq, MDP action</td><td>제안대로</td></tr>
+<tr><td>Q9</td><td>표현형 입력: 첫 24h 정적 vs 72h vs 시간별 동적</td><td>첫 24h 정적 KMeans</td><td>Task 3 코호트 크기</td><td>제안대로 + 추가: 순환부전 코호트 onset 후 12h 표현형 (리뷰 반영)</td></tr>
+<tr><td>Q10</td><td>MDP state 수</td><td>100 (민감도 50·200). 실습 750은 이 코호트 크기에 비해 너무 성김</td><td>Task 4 안정성</td><td>제안대로 (100)</td></tr>
+</tbody></table></div>
+</main>
+</div>

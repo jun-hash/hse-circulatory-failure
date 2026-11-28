@@ -1,0 +1,6 @@
+seed: 383
+split:
+  ratios: [0.70, 0.15, 0.15]     # subject 단위 (HANDOFF 확정 결정)
+execution:
+  device: auto                   # mps → cpu
+  threads: 8

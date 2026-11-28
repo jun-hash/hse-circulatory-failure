@@ -1,0 +1,13 @@
+{
+  "thresholds": {
+    "logistic": 0.1600872329236752,
+    "lightgbm": 0.12976354128808226,
+    "lstm": 0.13115398585796356,
+    "grud": 0.16272853314876556,
+    "transformer": 0.2379911094903946
+  },
+  "best_model_test_auprc": "lightgbm",
+  "n_train": 265957,
+  "n_val": 52924,
+  "n_test": 51590
+}

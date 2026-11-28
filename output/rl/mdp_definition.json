@@ -1,0 +1,28 @@
+{
+  "cohort_trajectories":2334,
+  "transitions":27572,
+  "train_transitions":19059,
+  "states":100,
+  "actions":25,
+  "gamma":0.99,
+  "step_hours":4,
+  "window":"[onset-4h, onset+48h]",
+  "fluid_bin_edges_ml_per_4h":[
+    26.0,
+    125.8,
+    520.0
+  ],
+  "ne_eq_bin_edges_mcg_kg_min":[
+    0.057,
+    0.13,
+    0.287
+  ],
+  "min_action_count":5,
+  "supported_state_actions":1053,
+  "mortality_cohort":0.2836332476,
+  "agreement":{
+    "exact_action":0.0526985743,
+    "fluid_bin":0.1769348269,
+    "vaso_bin":0.3459775967
+  }
+}

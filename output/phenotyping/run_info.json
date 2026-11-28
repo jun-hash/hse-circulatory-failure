@@ -1,0 +1,14 @@
+{
+  "k":5,
+  "silhouette":{
+    "train":0.0847433959,
+    "validation":0.086514986,
+    "test":0.0949122055
+  },
+  "ari_test_refit":0.5709154811,
+  "ari_bootstrap_median":0.8548814594,
+  "ari_seed_median":0.547592954,
+  "n_stays":7191,
+  "excluded_short_stays":149,
+  "ari_physiology_only_vs_main":0.348120282
+}

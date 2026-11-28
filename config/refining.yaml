@@ -1,0 +1,31 @@
+# 정제 규칙 (스펙 §2.5–2.6). 숫자 상수는 코드가 아니라 여기에 둔다.
+outliers:
+  action: set_missing            # bounds는 concept_map.yaml (concept별, 문헌 근거)
+duplicates:
+  exact: drop                    # 같은 stay·itemid·시각·값·종료시각
+  same_time_conflict: aggregate  # 같은 시간 칸의 다른 값은 grid에서 concept별 aggregation (median/max)
+time_errors:
+  reversed_interval: drop        # endtime < starttime
+  outside_admission: drop        # 시각이 해당 hadm의 [admittime, dischtime] 밖 (PDF p.6)
+  point_outside_stay: drop       # 점 기록이 [intime, outtime] 밖이면 grid에서 쓰지 않음
+inconsistency:
+  sbp_below_dbp: null_all        # 같은 stay·같은 시각 SBP < DBP면 SBP·DBP·MAP 모두 결측 (PDF p.4 예시)
+  map_outside_dbp_sbp: null_map  # MAP가 [DBP, SBP] 밖이면 MAP만 결측
+value_parsing:
+  censored_numeric: retain_bound # '<0.5' → 0.5
+input:
+  drop_orders: true              # record_type=order (= unknown_time both): 투여 미확인·시각 미상
+  drop_negative_amount: true
+  # 약물별 rate 상한 (체중 100kg 가정, 최대 권장 용량의 약 2배). 넘으면 기록 제외 (PDF p.7: amount뿐 아니라 rate로 판단)
+  # 근거: 제품 설명서 최대 용량 — NE 3.3 mcg/kg/min, epinephrine 1–2, dopamine 20, phenylephrine ~9, vasopressin 0.07 U/min, dobutamine 40, milrinone 0.75
+  max_rate:
+    norepinephrine: {value: 400, unit: mcg/min}
+    epinephrine:    {value: 300, unit: mcg/min}
+    dopamine:       {value: 4000, unit: mcg/min}
+    phenylephrine:  {value: 2000, unit: mcg/min}
+    vasopressin:    {value: 0.2, unit: units/min}
+    dobutamine:     {value: 4000, unit: mcg/min}
+    milrinone:      {value: 150, unit: mcg/min}
+  max_bolus_ml: 5000             # is_instant 수액 한 건 상한
+fio2:
+  below_21_percent: set_missing  # 0–20 값은 산소 유량(L/min) 오기로 판단

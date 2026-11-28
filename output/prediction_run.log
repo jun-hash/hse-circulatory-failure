@@ -1,0 +1,47 @@
+logistic C=0.01 search=[{'C': 0.001, 'val_auprc': 0.29662325762586306}, {'C': 0.01, 'val_auprc': 0.297088869176089}, {'C': 0.1, 'val_auprc': 0.29346366782064504}, {'C': 1.0, 'val_auprc': 0.29330768179633077}] (5s)
+lightgbm best_iter=180 (15s)
+lightgbm without lactate features: best_iter=242
+  lstm epoch 1: loss 0.0643 val AUPRC 0.2551 AUROC 0.9050 (9s)
+  lstm epoch 2: loss 0.0492 val AUPRC 0.2743 AUROC 0.9051 (8s)
+  lstm epoch 3: loss 0.0465 val AUPRC 0.2604 AUROC 0.9108 (9s)
+  lstm epoch 4: loss 0.0439 val AUPRC 0.2739 AUROC 0.9057 (9s)
+  lstm epoch 5: loss 0.0413 val AUPRC 0.2618 AUROC 0.8934 (8s)
+lstm done (46s)
+  grud epoch 1: loss 0.0738 val AUPRC 0.2121 AUROC 0.9012 (13s)
+  grud epoch 2: loss 0.0502 val AUPRC 0.2567 AUROC 0.9087 (12s)
+  grud epoch 3: loss 0.0484 val AUPRC 0.2776 AUROC 0.9116 (12s)
+  grud epoch 4: loss 0.0467 val AUPRC 0.2919 AUROC 0.9140 (12s)
+  grud epoch 5: loss 0.0450 val AUPRC 0.2962 AUROC 0.9164 (12s)
+  grud epoch 6: loss 0.0437 val AUPRC 0.3053 AUROC 0.9195 (12s)
+  grud epoch 7: loss 0.0421 val AUPRC 0.3057 AUROC 0.9208 (12s)
+  grud epoch 8: loss 0.0411 val AUPRC 0.3173 AUROC 0.9216 (13s)
+  grud epoch 9: loss 0.0400 val AUPRC 0.3077 AUROC 0.9217 (12s)
+  grud epoch 10: loss 0.0387 val AUPRC 0.3083 AUROC 0.9222 (13s)
+  grud epoch 11: loss 0.0376 val AUPRC 0.3091 AUROC 0.9222 (12s)
+grud done (139s)
+  transformer epoch 1: loss 0.0539 val AUPRC 0.2184 AUROC 0.8964 (12s)
+  transformer epoch 2: loss 0.0417 val AUPRC 0.2080 AUROC 0.8872 (10s)
+  transformer epoch 3: loss 0.0367 val AUPRC 0.1803 AUROC 0.8709 (11s)
+  transformer epoch 4: loss 0.0320 val AUPRC 0.1485 AUROC 0.8613 (11s)
+transformer done (50s)
+logistic: AUROC 0.936 [0.910, 0.956]  AUPRC 0.327 [0.252, 0.415]
+lightgbm: AUROC 0.951 [0.932, 0.965]  AUPRC 0.351 [0.287, 0.420]
+lstm: AUROC 0.928 [0.903, 0.948]  AUPRC 0.251 [0.186, 0.339]
+grud: AUROC 0.936 [0.913, 0.955]  AUPRC 0.302 [0.233, 0.382]
+transformer: AUROC 0.909 [0.878, 0.934]  AUPRC 0.205 [0.146, 0.278]
+ablation: all test hours/lightgbm AUROC 0.951 AUPRC 0.351; all test hours/lightgbm_no_lactate AUROC 0.934 AUPRC 0.249; fully normal/lightgbm AUROC 0.934 AUPRC 0.020; fully normal/lightgbm_no_lactate AUROC 0.939 AUPRC 0.020; lactate ≥ 2 only/lightgbm AUROC 0.720 AUPRC 0.526; lactate ≥ 2 only/lightgbm_no_lactate AUROC 0.758 AUPRC 0.538
+by current state (lightgbm): fully normal n=35813 pos=44 AUROC 0.934 AUPRC 0.020; lactate ≥ 2 only n=1427 pos=399 AUROC 0.720 AUPRC 0.526; MAP ≤ 65 or vasopressor only n=14350 pos=164 AUROC 0.915 AUPRC 0.173; partly unmeasured n=0 pos=0 AUROC nan AUPRC nan
+after-12h subset: logistic AUROC 0.910 AUPRC 0.225, lightgbm AUROC 0.937 AUPRC 0.219, lstm AUROC 0.904 AUPRC 0.156, grud AUROC 0.911 AUPRC 0.213, transformer AUROC 0.880 AUPRC 0.117
+task2 evaluation complete (292s)
+         model  auroc  auroc_lo  auroc_hi  auprc  auprc_lo  auprc_hi  recall  recall_lo  recall_hi  precision  precision_lo  precision_hi  threshold  brier  brier_lo  brier_hi    ece  ece_lo  ece_hi  test_positive_rate  n_test
+0     logistic  0.936     0.910     0.956  0.327     0.252     0.415   0.377      0.298      0.464      0.389         0.316         0.464      0.160  0.009     0.007     0.012  0.002   0.002   0.004               0.012   51590
+1     lightgbm  0.951     0.932     0.965  0.351     0.287     0.420   0.461      0.379      0.541      0.354         0.292         0.415      0.130  0.009     0.007     0.011  0.003   0.002   0.005               0.012   51590
+2         lstm  0.928     0.903     0.948  0.251     0.186     0.339   0.356      0.275      0.443      0.300         0.236         0.360      0.131  0.010     0.008     0.012  0.003   0.001   0.005               0.012   51590
+3         grud  0.936     0.913     0.955  0.302     0.233     0.382   0.376      0.297      0.453      0.361         0.291         0.431      0.163  0.010     0.007     0.012  0.003   0.001   0.005               0.012   51590
+4  transformer  0.909     0.878     0.934  0.205     0.146     0.278   0.315      0.240      0.390      0.297         0.233         0.372      0.238  0.010     0.008     0.013  0.004   0.002   0.006               0.012   51590
+         model  events  event_recall  event_recall_lead_2h  event_recall_lead_4h  alarms  alarm_precision  alarms_per_patient_day  median_lead_time_h  event_recall_lo  event_recall_hi  alarm_precision_lo  alarm_precision_hi  alarms_per_patient_day_lo  alarms_per_patient_day_hi  event_recall_lead_2h_lo  event_recall_lead_2h_hi  event_recall_lead_4h_lo  event_recall_lead_4h_hi
+0     logistic     179         0.547                 0.223                 0.168     285            0.396                   0.133                 1.0            0.477            0.618               0.338               0.454                      0.108                      0.161                    0.163                    0.284                    0.115                    0.222
+1     lightgbm     179         0.693                 0.274                 0.212     395            0.367                   0.184                 1.0            0.624            0.758               0.316               0.418                      0.153                      0.221                    0.212                    0.337                    0.157                    0.269
+2         lstm     179         0.536                 0.207                 0.156     377            0.294                   0.175                 1.0            0.457            0.611               0.245               0.341                      0.150                      0.209                    0.150                    0.268                    0.107                    0.209
+3         grud     179         0.581                 0.218                 0.173     346            0.350                   0.161                 1.0            0.506            0.647               0.299               0.405                      0.135                      0.192                    0.163                    0.277                    0.125                    0.228
+4  transformer     179         0.492                 0.162                 0.117     296            0.334                   0.138                 1.0            0.416            0.565               0.279               0.401                      0.112                      0.166                    0.108                    0.219                    0.074                    0.165

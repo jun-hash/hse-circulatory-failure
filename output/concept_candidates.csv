@@ -1,0 +1,312 @@
+﻿concept,table,itemid,label,recommendation,evidence,kind,raw_rows,raw_stays,units_after_refining,p01,p50,p99
+age,static,,age,use static column(s),Hyland 2020 static features; 나이는 순환부전·사망 위험의 기본 공변량,,,,,,,
+gender,static,,gender,use static column(s),Hyland 2020 static features; subgroup 분석 필수 변수,,,,,,,
+height,static,,height,use static column(s),Komorowski 2018 (체격 보정),,,,,,,
+admission_context,static,,"admission_type, icu_type",use static column(s),Hyland 2020 (APACHE 진단군·응급 여부); subgroup 분석,,,,,,,
+comorbidity,static,,"myocardial_infarction, congestive_heart_failure, cerebrovascular_disease, chronic_pulmonary_disease, mild_liver_disease, diabetes_without_complication, diabetes_with_complication, renal_disease, severe_liver_disease",use static column(s),Charlson 1987 동반질환; 입원 전 정보라 누수 없음. dx_* 는 입원 중 진단을 포함해 예측 feature에서 제외,,,,,,,
+heart_rate,observation,2,Heart rate (HR),single item,Hyland 2020 top feature; SIRS/qSOFA 구성,numeric,1030995.0,7339.0,bpm:1027916,51.0,86.0,136.0
+sbp,observation,4,Arterial SBP,merge,"Hyland 2020; 침습 측정을 우선, 없으면 비침습",numeric,451460.0,3907.0,mmHg:450315,73.0,115.0,181.0
+sbp,observation,15,Noninvasive SBP,merge,"Hyland 2020; 침습 측정을 우선, 없으면 비침습",numeric,566942.0,7261.0,mmHg:565693,75.0,116.0,177.0
+sbp,observation,374,ART BP Systolic,merge,"Hyland 2020; 침습 측정을 우선, 없으면 비침습",numeric,54935.0,909.0,mmHg:54754,67.0,111.0,172.0
+dbp,observation,5,"DBP, arterial",merge,Hyland 2020,numeric,451411.0,3907.0,mmHg:450295,34.0,57.0,96.0
+dbp,observation,16,"DBP, noninvasive",merge,Hyland 2020,numeric,566791.0,7259.0,mmHg:565503,34.0,63.0,108.0
+dbp,observation,375,ART BP Diastolic,merge,Hyland 2020,numeric,54923.0,908.0,mmHg:54755,30.0,56.0,95.0
+map,observation,6,MAP (arterial),merge,Hyland 2020 CF 정의 (MAP ≤ 65); Sepsis-3 shock 기준,numeric,452961.0,3930.0,mmHg:449843,50.0,76.0,123.0
+map,observation,17,Noninvasive mean BP,merge,Hyland 2020 CF 정의 (MAP ≤ 65); Sepsis-3 shock 기준,numeric,566995.0,7270.0,mmHg:565144,47.0,76.0,121.0
+cvp,observation,10,CVP (central venous pressure),single item,Hyland 2020 hemodynamic variables; 수액 반응성 맥락,numeric,151899.0,2613.0,mmHg:149226,0.0,11.0,28.0
+resp_rate,observation,19,RR (respiratory rate),single item,Hyland 2020; qSOFA,numeric,1022084.0,7336.0,insp/min:1014915,9.0,20.0,38.0
+spo2,observation,26,SpO2 (pulse oximetry),single item,Hyland 2020,numeric,1012709.0,7333.0,%:1009777,87.0,97.0,100.0
+temperature,observation,54,Temp (Fahrenheit),merge,Hyland 2020; SIRS. 54는 °F → °C 변환,numeric,237418.0,7210.0,°F:236136,35.444,36.944,39.111
+temperature,observation,55,Temperature (Celsius),merge,Hyland 2020; SIRS. 54는 °F → °C 변환,numeric,59697.0,1284.0,°C:59537,33.9,37.0,39.1
+gcs,observation,47,Glasgow Coma Scale: eye opening,merge,SOFA CNS (Vincent 1996); Hyland 2020. 삽관(ETT) 중 verbal은 평가 불가 → 결측 + 플래그,ordinal_text,234271.0,7296.0,,2.0,4.0,4.0
+gcs,observation,87,GCS verbal response,merge,SOFA CNS (Vincent 1996); Hyland 2020. 삽관(ETT) 중 verbal은 평가 불가 → 결측 + 플래그,ordinal_text,233663.0,7294.0,,1.0,5.0,5.0
+gcs,observation,88,Motor response (GCS),merge,SOFA CNS (Vincent 1996); Hyland 2020. 삽관(ETT) 중 verbal은 평가 불가 → 결측 + 플래그,ordinal_text,233106.0,7296.0,,1.0,6.0,6.0
+fio2,observation,74,FiO2 (inspired oxygen fraction),merge,SOFA 호흡 (P/F ratio); 0–20 값은 유량(L/min) 오기로 보고 제거,numeric,173918.0,5484.0,,0.29,0.4,1.0
+fio2,observation,1286,"FiO2, blood gas (arterial)",merge,SOFA 호흡 (P/F ratio); 0–20 값은 유량(L/min) 오기로 보고 제거,numeric,10280.0,2101.0,%:9231,0.3,0.5,1.0
+weight,observation,257,Daily body weight,merge,Komorowski 2018 (체중 보정 용량); NE-eq mcg/kg/min 계산에 필수,numeric,47620.0,5029.0,kg:47066,47.3,88.5,174.0
+weight,observation,2558,Weight for input therapy,merge,Komorowski 2018 (체중 보정 용량); NE-eq mcg/kg/min 계산에 필수,numeric,1492563.0,6566.0,kg:827438,42.0,82.0,198.2
+weight,observation,3020,Admission body weight (Kg),merge,Komorowski 2018 (체중 보정 용량); NE-eq mcg/kg/min 계산에 필수,numeric,6431.0,6431.0,kg:199,42.628,82.5,160.612
+weight,observation,3021,Admission body weight (lbs.),merge,Komorowski 2018 (체중 보정 용량); NE-eq mcg/kg/min 계산에 필수,numeric,13100.0,6145.0,,40.663,79.832,162.866
+lactate,observation,391,Lactic Acid,merge,"Hyland 2020 CF 정의 (lactate ≥ 2, arterial + venous); Sepsis-3 septic shock. 같은 칸에 여러 값이면 최댓값(보수적)",numeric,46177.0,5804.0,mmol/L:45399,0.6,1.8,14.2
+lactate,observation,1270,Blood: Lactate,merge,"Hyland 2020 CF 정의 (lactate ≥ 2, arterial + venous); Sepsis-3 septic shock. 같은 칸에 여러 값이면 최댓값(보수적)",numeric,9437.0,1458.0,mmol/L:1621,0.52,1.7,4.0
+lactate,observation,1271,Lactate (Arterial),merge,"Hyland 2020 CF 정의 (lactate ≥ 2, arterial + venous); Sepsis-3 septic shock. 같은 칸에 여러 값이면 최댓값(보수적)",numeric,38587.0,4563.0,mmol/L:28828,0.6,1.6,4.0
+lactate,observation,1272,Lactate [Central venous],merge,"Hyland 2020 CF 정의 (lactate ≥ 2, arterial + venous); Sepsis-3 septic shock. 같은 칸에 여러 값이면 최댓값(보수적)",numeric,1088.0,590.0,mmol/L:842,0.6,1.5,4.059
+lactate,observation,1273,Mixed venous: Lactate,merge,"Hyland 2020 CF 정의 (lactate ≥ 2, arterial + venous); Sepsis-3 septic shock. 같은 칸에 여러 값이면 최댓값(보수적)",numeric,2585.0,765.0,mmol/L:2021,0.6,1.4,3.8
+lactate,observation,1274,Lactate (Venous),merge,"Hyland 2020 CF 정의 (lactate ≥ 2, arterial + venous); Sepsis-3 septic shock. 같은 칸에 여러 값이면 최댓값(보수적)",numeric,9285.0,2216.0,mmol/L:5077,0.6,1.7,4.0
+creatinine,observation,39,serum_creatinine,merge,SOFA 신장; KDIGO; 39와 1377은 같은 혈청 creatinine (PDF p.4 예시),numeric,72426.0,7196.0,mg/dL:70394,0.3,1.2,7.7
+creatinine,observation,1377,Creatinine [Blood],merge,SOFA 신장; KDIGO; 39와 1377은 같은 혈청 creatinine (PDF p.4 예시),numeric,210731.0,7171.0,mg/dL:68475,0.3,1.2,7.4
+bun,observation,378,Blood urea nitrogen,merge,Hyland 2020; 신기능,numeric,72314.0,7195.0,mg/dL:70296,5.0,28.0,129.0
+bun,observation,1404,Urea nitrogen [Blood],merge,Hyland 2020; 신기능,numeric,208509.0,7170.0,mg/dL:70095,5.0,28.0,127.0
+platelets,observation,495,Platelet count (PLT),merge,SOFA 응고,numeric,65225.0,7184.0,K/uL:63421,18.0,169.0,622.0
+platelets,observation,1441,Blood: PLT count,merge,SOFA 응고,numeric,196227.0,7165.0,K/uL:60763,20.0,174.0,620.0
+bilirubin,observation,398,Total bilirubin,merge,SOFA 간,numeric,21966.0,4879.0,mg/dL:21425,0.2,1.0,36.175
+bilirubin,observation,1364,Total bilirubin (Blood),merge,SOFA 간,numeric,77134.0,4811.0,mg/dL:21083,0.2,1.0,33.1
+wbc,observation,32,White blood cell count,merge,SIRS; Hyland 2020,numeric,64000.0,7186.0,K/uL:62196,1.5,11.5,45.1
+wbc,observation,1452,WBC count [Blood],merge,SIRS; Hyland 2020,numeric,192751.0,7165.0,K/uL:60394,1.7,11.5,44.507
+hemoglobin,observation,22,Hb (hemoglobin),merge,산소 운반; 출혈성 쇼크,numeric,73428.0,7192.0,g/dl:71299,6.3,9.1,14.8
+hemoglobin,observation,1430,Hb (hematology) (Blood),merge,산소 운반; 출혈성 쇼크,numeric,194418.0,7165.0,g/dL:63396,6.3,9.0,14.8
+potassium,observation,489,Serum K (potassium),merge,Hyland 2020; 부정맥 위험,numeric,77230.0,7198.0,mEq/L:75194,3.0,4.1,6.1
+potassium,observation,1395,"Potassium, chemistry [Blood]",merge,Hyland 2020; 부정맥 위험,numeric,213557.0,7173.0,mEq/L:65857,3.1,4.1,5.6
+bicarbonate,observation,490,HCO3 (serum),merge,대사성 산증 (조직 저관류),numeric,72686.0,7195.0,mEq/L:70676,12.0,24.0,39.0
+bicarbonate,observation,1361,Bicarbonate (Blood),merge,대사성 산증 (조직 저관류),numeric,202980.0,7170.0,mEq/L:68104,15.0,24.0,38.0
+glucose,observation,40,Serum glucose,merge,Hyland 2020; 스트레스 고혈당,numeric,71901.0,7189.0,mg/dL:69091,64.0,131.0,357.99
+glucose,observation,1385,Glucose (chemistry) (Blood),merge,Hyland 2020; 스트레스 고혈당,numeric,190521.0,7164.0,mg/dL:5938,62.0,124.0,304.0
+glucose,observation,2948,Glucose finger stick (range 70-100),merge,Hyland 2020; 스트레스 고혈당,numeric,129338.0,6135.0,,63.0,140.0,366.0
+ph,observation,72,"pH, arterial",merge,Hyland 2020 (arterial pH); 조직 저관류,numeric,65910.0,5135.0,units:65137,7.1,7.39,7.54
+ph,observation,1306,Arterial: pH,merge,Hyland 2020 (arterial pH); 조직 저관류,numeric,72134.0,5028.0,units:59284,7.26,7.4,7.53
+pao2,observation,20,PaO2 (arterial oxygen pressure),merge,SOFA 호흡 (P/F ratio); arterial만,numeric,64220.0,5116.0,mmHg:63480,51.0,107.0,428.0
+pao2,observation,1311,PO2 [Arterial],merge,SOFA 호흡 (P/F ratio); arterial만,numeric,70369.0,5009.0,mm Hg:61708,62.0,108.0,429.0
+vasopressor,input,953,Epinephrine (EPI),merge,"Hyland 2020 (vasoactive drugs); NE-equivalent 계수 Goradia et al. 2021 J Crit Care scoping review (epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 per U/min); Komorowski 2018 MDP action",drug_rate,4972.0,516.0,mg:4936,0.574,3.753,248.389
+vasopressor,input,962,Dopamine,merge,"Hyland 2020 (vasoactive drugs); NE-equivalent 계수 Goradia et al. 2021 J Crit Care scoping review (epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 per U/min); Komorowski 2018 MDP action",drug_rate,2363.0,237.0,mg:2350,79.932,436.126,2176.6
+vasopressor,input,966,Phenylephrine,merge,"Hyland 2020 (vasoactive drugs); NE-equivalent 계수 Goradia et al. 2021 J Crit Care scoping review (epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 per U/min); Komorowski 2018 MDP action",drug_rate,27348.0,1736.0,mg:27282,9.426,71.006,544.748
+vasopressor,input,970,NE (norepinephrine),merge,"Hyland 2020 (vasoactive drugs); NE-equivalent 계수 Goradia et al. 2021 J Crit Care scoping review (epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 per U/min); Komorowski 2018 MDP action",drug_rate,70533.0,2029.0,mg:70308,0.966,8.299,58.823
+vasopressor,input,979,Vasopressin,merge,"Hyland 2020 (vasoactive drugs); NE-equivalent 계수 Goradia et al. 2021 J Crit Care scoping review (epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 per U/min); Komorowski 2018 MDP action",drug_rate,6196.0,822.0,units:6167,0.01,0.04,0.065
+vasopressor,input,1211,Phenylephrine (50/250),merge,"Hyland 2020 (vasoactive drugs); NE-equivalent 계수 Goradia et al. 2021 J Crit Care scoping review (epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 per U/min); Komorowski 2018 MDP action",drug_rate,8439.0,483.0,mg:8429,8.0,61.35,473.092
+vasopressor,input,1212,Phenylephrine (200/250),merge,"Hyland 2020 (vasoactive drugs); NE-equivalent 계수 Goradia et al. 2021 J Crit Care scoping review (epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 per U/min); Komorowski 2018 MDP action",drug_rate,1569.0,65.0,mg:1567,19.409,174.752,732.528
+inotrope,input,961,Dobutamine,merge,Hyland 2020 CF 정의 (vasoactive/inotropic drugs),drug_rate,1333.0,151.0,mg:1331,63.004,399.196,1831.615
+inotrope,input,971,Milrinone,merge,Hyland 2020 CF 정의 (vasoactive/inotropic drugs),drug_rate,1811.0,195.0,mg:1795,7.102,27.027,100.537
+crystalloid,input,942,Dextrose (5%),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,170836.0,5673.0,mL:170241,0.445,89.802,741.374
+crystalloid,input,943,"Dextrose, 10%",merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,770.0,217.0,mL:768,1.933,194.833,1000.0
+crystalloid,input,992,0.9% NaCl solution,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,218787.0,5935.0,mL:217921,0.333,33.075,1000.0
+crystalloid,input,993,"NaCl solution, 0.45%",merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,1262.0,310.0,mL:1260,5.0,250.0,1000.0
+crystalloid,input,1004,D5 1/2NS,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,3137.0,852.0,mL:3123,4.167,580.939,1000.0
+crystalloid,input,1005,D5NS,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,632.0,195.0,mL:630,2.16,384.984,1000.0
+crystalloid,input,1006,D5LR,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,383.0,105.0,mL:383,9.271,620.833,1302.175
+crystalloid,input,1007,LR,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,14041.0,2965.0,mL:13992,8.735,500.0,1000.0
+crystalloid,input,1076,D5 1/4NS,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,50.0,21.0,mL:50,1.65,658.198,1000.0
+crystalloid,input,1114,OR Crystalloid Intake,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,2499.0,1999.0,mL:2378,200.0,2000.0,5000.0
+crystalloid,input,1121,PACU Crystalloid Intake,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,113.0,109.0,mL:95,99.4,1285.0,3436.0
+crystalloid,input,1611,0.45% sodium chloride,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,1080.0,212.0,,,,
+crystalloid,input,1612,0.54% sodium chloride,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,7.0,1.0,,,,
+crystalloid,input,1613,0.75% sodium chloride,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,6.0,0.0,,,,
+crystalloid,input,1614,0.82% sodium chloride,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,4.0,0.0,,,,
+crystalloid,input,1615,0.83% sodium chloride,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,458.0,280.0,,,,
+crystalloid,input,1616,0.9 % sodium chloride,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,542.0,440.0,,,,
+crystalloid,input,1617,0.9% nacl (excel/viaflo bag),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,331.0,101.0,,,,
+crystalloid,input,1618,0.9% sodium chloride,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,54525.0,5200.0,,,,
+crystalloid,input,1619,0.9% sodium chloride (excel bag),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,401.0,112.0,,,,
+crystalloid,input,1620,0.9% sodium chloride (mini bag plus),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,7527.0,1507.0,,,,
+crystalloid,input,1622,0.9% sodium chloride (viaflex),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,3.0,0.0,,,,
+crystalloid,input,1625,5% dextrose,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,32146.0,3733.0,,,,
+crystalloid,input,1626,5% dextrose (excel bag),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,1221.0,369.0,,,,
+crystalloid,input,1627,5% dextrose (non dehp),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,1.0,0.0,,,,
+crystalloid,input,1766,D5lr (product),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,406.0,127.0,,,,
+crystalloid,input,1767,D5ns (product),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,648.0,139.0,,,,
+crystalloid,input,1776,Dextrose 10% in water (d10w),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,401.0,50.0,mL:38,100.0,100.0,194.5
+crystalloid,input,1779,Dextrose 5% (product),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,3426.0,1038.0,,,,
+crystalloid,input,1781,Dextrose 5% in water (d5w),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,1.0,0.0,,,,
+crystalloid,input,1942,Lactated ringers,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,11675.0,2699.0,,,,
+crystalloid,input,2071,Ns (0.9% nacl),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,211.0,90.0,,,,
+crystalloid,input,2105,Potassium chl 20 meq / 1000 ml d5lr,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,31.0,3.0,,,,
+crystalloid,input,2106,Potassium chl 20 meq / 1000 ml d5ns,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,74.0,17.0,,,,
+crystalloid,input,2107,Potassium chl 40 meq / 1000 ml d5ns,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,42.0,7.0,,,,
+crystalloid,input,2136,Sodium chloride 0.9%,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,12340.0,1572.0,mL:3,3.0,3.0,3.0
+crystalloid,input,2137,Sodium chloride 0.9% (mini bag plus),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,106.0,3.0,,,,
+crystalloid,input,4780,1/2 ns,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,765.0,126.0,,,,
+crystalloid,input,5276,D10w,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,534.0,212.0,,,,
+crystalloid,input,5280,D5 1/2ns (product),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,3619.0,667.0,,,,
+crystalloid,input,5281,D5 1/4ns (product),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,8.0,3.0,,,,
+crystalloid,input,5283,D5w,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,5455.0,1462.0,,,,
+crystalloid,input,5284,D5w (excel bag),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,149.0,40.0,,,,
+crystalloid,input,5285,D5w (excel),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,18.0,0.0,,,,
+crystalloid,input,5286,D5w (glass bottle),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,13.0,6.0,,,,
+crystalloid,input,5854,Lr (product),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,2077.0,530.0,,,,
+crystalloid,input,6057,Ns,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,4900.0,1113.0,,,,
+crystalloid,input,6058,Ns (excel),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,5.0,2.0,,,,
+crystalloid,input,6059,Ns (glass bottle),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,8.0,5.0,,,,
+crystalloid,input,6061,Ns (mini bag plus),merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,653.0,148.0,,,,
+crystalloid,input,6205,Plasmalyte,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,24.0,11.0,,,,
+crystalloid,input,6222,Potassium chl 20 meq / 1000 ml d5 1/2 ns,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,1210.0,170.0,,,,
+crystalloid,input,6223,Potassium chl 20 meq / 1000 ml d5w,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,37.0,6.0,,,,
+crystalloid,input,6224,Potassium chl 20 meq / 1000 ml ns,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,271.0,54.0,,,,
+crystalloid,input,6225,Potassium chl 40 meq / 1000 ml d5 1/2 ns,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,208.0,54.0,,,,
+crystalloid,input,6226,Potassium chl 40 meq / 1000 ml d5w,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,29.0,12.0,,,,
+crystalloid,input,6227,Potassium chl 40 meq / 1000 ml ns,merge,Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액,fluid_volume,173.0,37.0,,,,
+colloid,input,940,25% albumin,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,4359.0,758.0,mL:4334,46.7,50.0,400.0
+colloid,input,941,"Albumin, 5%",merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,4313.0,1417.0,mL:4287,125.0,250.0,500.0
+colloid,input,1645,Albumin (product),merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,10.0,7.0,,,,
+colloid,input,1646,Albumin 25,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,1.0,0.0,,,,
+colloid,input,1647,Albumin 25% (product),merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,839.0,147.0,,,,
+colloid,input,1648,Albumin 25% (12.5g / 50ml),merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,4516.0,721.0,,,,
+colloid,input,1649,Albumin 25% (25g /100ml),merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,1.0,1.0,,,,
+colloid,input,1650,Albumin 5,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,8.0,5.0,,,,
+colloid,input,1651,Albumin 5% (product),merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,1241.0,411.0,,,,
+colloid,input,1652,Albumin 5% (,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,3.0,2.0,,,,
+colloid,input,1653,Albumin 5% (12.5g / 250ml),merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,2163.0,797.0,,,,
+colloid,input,1654,Albumin 5% (25g / 500ml),merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,1522.0,683.0,,,,
+colloid,input,1655,"Albumin, human",merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,5.0,3.0,,,,
+colloid,input,1774,Dextran 40 in nacl,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,3.0,0.0,,,,
+colloid,input,4007,Hetastarch (Hespan) 6%,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,8.0,6.0,mL:8,250.0,500.0,500.0
+colloid,input,4008,Dextran 40,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,8.0,5.0,mL:8,47.491,449.583,500.0
+colloid,input,4019,OR Colloid Intake,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,271.0,258.0,mL:259,17.4,500.0,4420.0
+colloid,input,4020,PACU Colloid Intake,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,24.0,24.0,mL:22,100.0,515.0,3190.0
+colloid,input,5334,Dextran 40 10% in d5w,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,5.0,3.0,,,,
+colloid,input,5335,Dextran 40 10% in ns,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,7.0,1.0,,,,
+colloid,input,5336,Dextran 40 in d5w,merge,Komorowski 2018 (IV fluid); 알부민,fluid_volume,4.0,2.0,,,,
+rbc_transfusion,input,996,PRBC (packed red blood cells),merge,출혈·빈혈 교정; 순환 용적,fluid_volume,8373.0,2216.0,mL:8165,21.667,350.0,375.0
+rbc_transfusion,input,1116,OR Packed RBC Intake,merge,출혈·빈혈 교정; 순환 용적,fluid_volume,773.0,688.0,mL:743,272.42,700.0,4302.18
+antibiotic,input,1001,Vancomycin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,19578.0,3726.0,dose:18898; mg:622,1.0,1.0,1250.0
+antibiotic,input,1013,Amikacin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,43.0,17.0,dose:42,1.0,1.0,1.0
+antibiotic,input,1014,Ampicillin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1605.0,179.0,dose:1521; mg:82,1.0,1.0,2000.0
+antibiotic,input,1015,Unasyn (ampicillin/sulbactam),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,979.0,159.0,dose:951; mg:28,1.0,1.0,3000.0
+antibiotic,input,1017,Azithromycin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,671.0,294.0,dose:543; mg:128,1.0,1.0,500.0
+antibiotic,input,1018,Aztreonam,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,422.0,65.0,dose:418; mg:4,1.0,1.0,1.0
+antibiotic,input,1020,Cefazolin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,4638.0,1287.0,dose:4523; mg:114,1.0,1.0,2000.0
+antibiotic,input,1021,Cefepime,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,10297.0,1581.0,dose:9904; mg:383,1.0,1.0,2000.0
+antibiotic,input,1022,Ceftazidime,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1833.0,342.0,dose:1750; mg:77,1.0,1.0,2000.0
+antibiotic,input,1023,Ceftriaxone,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2609.0,916.0,dose:2519; mg:87,1.0,1.0,2000.0
+antibiotic,input,1025,Ciprofloxacin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2637.0,556.0,dose:2594; mg:43,1.0,1.0,400.0
+antibiotic,input,1026,Clindamycin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,911.0,125.0,dose:872; mg:39,1.0,1.0,900.0
+antibiotic,input,1027,Colistin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,35.0,8.0,dose:32; mg:3,1.0,1.0,90.0
+antibiotic,input,1028,Daptomycin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,432.0,140.0,dose:424; mg:8,1.0,1.0,500.0
+antibiotic,input,1029,Doxycycline,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,215.0,42.0,dose:210; mg:5,1.0,1.0,100.0
+antibiotic,input,1030,Erythromycin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,154.0,35.0,dose:142; mg:12,1.0,1.0,223.5
+antibiotic,input,1031,Ethambutol,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,dose:1,1.0,1.0,1.0
+antibiotic,input,1035,Gentamicin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,261.0,96.0,dose:255; mg:6,1.0,1.0,236.0
+antibiotic,input,1036,Imipenem/Cilastatin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,196.0,24.0,dose:196,1.0,1.0,1.0
+antibiotic,input,1037,Isoniazid,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,4.0,2.0,dose:4,1.0,1.0,1.0
+antibiotic,input,1038,Levofloxacin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,695.0,310.0,dose:682; mg:12,1.0,1.0,750.0
+antibiotic,input,1039,Linezolid,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1226.0,203.0,dose:1202; mg:24,1.0,1.0,600.0
+antibiotic,input,1041,Meropenem,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,7614.0,657.0,dose:7374; mg:236,1.0,1.0,500.0
+antibiotic,input,1042,Metronidazole,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,9475.0,1100.0,dose:9156; mg:310,1.0,1.0,500.0
+antibiotic,input,1044,Moxifloxacin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,dose:1,1.0,1.0,1.0
+antibiotic,input,1045,Nafcillin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1779.0,93.0,dose:1709; mg:70,1.0,1.0,2000.0
+antibiotic,input,1047,Penicillin G potassium,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,268.0,21.0,dose:268,1.0,1.0,1.0
+antibiotic,input,1048,Piperacillin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1462.0,376.0,dose:1456; mg:6,1.0,1.0,1.0
+antibiotic,input,1049,Piperacillin/Tazobactam (Zosyn),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,9697.0,1114.0,dose:9664; mg:24,1.0,1.0,1.0
+antibiotic,input,1053,Rifampin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,132.0,16.0,dose:132,1.0,1.0,1.0
+antibiotic,input,1054,Bactrim (SMX/TMP),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,792.0,144.0,dose:772; mg:20,1.0,1.0,331.7
+antibiotic,input,1056,Tobramycin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,306.0,121.0,dose:301; mg:5,1.0,1.0,265.5
+antibiotic,input,1146,Keflex,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,16.0,4.0,dose:15,1.0,1.0,1.0
+antibiotic,input,1192,Ertapenem sodium (Invanz),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,dose:1,1.0,1.0,1.0
+antibiotic,input,1194,Tigecycline,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,59.0,11.0,dose:58; mg:1,1.0,1.0,21.58
+antibiotic,input,1204,Ceftaroline,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,31.0,5.0,dose:31,1.0,1.0,1.0
+antibiotic,input,1667,Amikacin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,53.0,14.0,mg:7,563.9,1280.0,1470.0
+antibiotic,input,1677,Amoxicillin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,363.0,10.0,mg:48,367.5,500.0,500.0
+antibiotic,input,1678,Amoxicillin oral susp.,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,16.0,1.0,,,,
+antibiotic,input,1679,Amoxicillin-clavulanate,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2.0,1.0,,,,
+antibiotic,input,1680,Amoxicillin-clavulanate susp.,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,182.0,8.0,mg:31,500.0,500.0,500.0
+antibiotic,input,1681,Amoxicillin-clavulanic acid,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1354.0,27.0,mg:84,500.0,875.0,875.0
+antibiotic,input,1682,Ampicillin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2222.0,63.0,mg:827,500.0,2000.0,2000.0
+antibiotic,input,1683,Ampicillin desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,20.0,2.0,,,,
+antibiotic,input,1684,Ampicillin graded challenge,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,mg:1,100.0,100.0,100.0
+antibiotic,input,1685,Ampicillin sodium,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,342.0,100.0,,,,
+antibiotic,input,1686,Ampicillin-heparin lock,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,7.0,0.0,,,,
+antibiotic,input,1687,Ampicillin-sulbactam,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2991.0,162.0,mg:714,1500.0,3000.0,3000.0
+antibiotic,input,1689,Azithromycin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3060.0,525.0,mg:978,250.0,250.0,600.0
+antibiotic,input,1690,Aztreonam (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,602.0,57.0,mg:92,500.0,2000.0,2000.0
+antibiotic,input,1693,Bactrim desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,12.0,2.0,,,,
+antibiotic,input,1717,Cefazolin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,7228.0,1404.0,mg:3272,1000.0,2000.0,3000.0
+antibiotic,input,1718,Cefazolin graded challenge,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,mg:1,100.0,100.0,100.0
+antibiotic,input,1719,Cefazolin-heparin lock (for hd/pheresis catheter),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,0.0,,,,
+antibiotic,input,1720,Cefepime (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,17375.0,1724.0,mg:7724,923.0,2000.0,2000.0
+antibiotic,input,1721,Cefepime desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,13.0,1.0,mg:13,0.118,10.0,1953.278
+antibiotic,input,1722,Cefepime graded challenge,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,9.0,6.0,mg:5,100.0,100.0,100.0
+antibiotic,input,1723,Cefpodoxime proxetil,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,555.0,10.0,mg:32,200.0,200.0,400.0
+antibiotic,input,1724,Ceftaroline (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,337.0,9.0,mg:133,300.0,600.0,600.0
+antibiotic,input,1725,Ceftaroline desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,26.0,1.0,mg:18,0.004,0.1,197.352
+antibiotic,input,1727,Ceftazidime (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3759.0,349.0,mg:1798,1000.0,2000.0,2000.0
+antibiotic,input,1729,Ceftazidime-avibactam (avycaz),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,176.0,6.0,mg:88,940.0,2500.0,2500.0
+antibiotic,input,1730,Ceftazidime-heparin lock,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,mg:1,1.25,1.25,1.25
+antibiotic,input,1731,Ceftriaxone (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,8635.0,1008.0,mg:2212,1000.0,1000.0,2000.0
+antibiotic,input,1737,Ceftriaxone desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,43.0,3.0,mg:25,0.1,5.0,1610.65
+antibiotic,input,1738,Ceftriaxone graded challenge,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,4.0,2.0,mg:2,101.0,150.0,199.0
+antibiotic,input,1744,Ciprofloxacin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1570.0,109.0,mg:552,200.0,400.0,400.0
+antibiotic,input,1745,Ciprofloxacin 0.3% ophth soln,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,851.0,24.0,DROP:387,1.0,2.0,5.0
+antibiotic,input,1746,Ciprofloxacin hcl,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,4618.0,197.0,mg:199,250.0,500.0,750.0
+antibiotic,input,1747,Ciprofloxacin iv,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1462.0,430.0,,,,
+antibiotic,input,1753,Clindamycin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1372.0,132.0,mg:442,450.0,600.0,900.0
+antibiotic,input,1754,Clindamycin 1% solution,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,31.0,1.0,Appl:10,1.0,1.0,1.0
+antibiotic,input,1755,Clindamycin phosphate,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,,,,
+antibiotic,input,1756,Clindamycin solution,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,15.0,0.0,,,,
+antibiotic,input,1757,Colistin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,39.0,6.0,mg:4,77.25,150.0,150.0
+antibiotic,input,1769,Daptomycin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1677.0,142.0,mg:340,10.0,550.0,1100.0
+antibiotic,input,1770,Daptomycin-heparin lock,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,7.0,2.0,mg:2,10.0,10.0,10.0
+antibiotic,input,1793,Doxycycline hyclate,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1721.0,123.0,mg:438,100.0,100.0,100.0
+antibiotic,input,1806,Ertapenem,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,4.0,0.0,,,,
+antibiotic,input,1807,Ertapenem sodium,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,92.0,1.0,,,,
+antibiotic,input,1808,Erythromycin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,257.0,56.0,mg:73,250.0,250.0,640.0
+antibiotic,input,1809,Erythromycin 0.5% ophth oint,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2119.0,68.0,in:1093,0.5,0.5,1.0
+antibiotic,input,1810,Erythromycin ethylsuccinate suspension,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,91.0,8.0,mg:86,200.0,200.0,500.0
+antibiotic,input,1811,Erythromycin opthalmic,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,0.0,,,,
+antibiotic,input,1815,Ethambutol hcl,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,179.0,12.0,mg:33,800.0,1000.0,1200.0
+antibiotic,input,1842,Gentamicin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,330.0,73.0,mg:72,43.76,185.0,602.9
+antibiotic,input,1843,Gentamicin - dosing by pharmacy,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,4.0,1.0,,,,
+antibiotic,input,1844,Gentamicin 0.1% cream,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,145.0,5.0,Appl:26,1.0,1.0,1.0
+antibiotic,input,1845,Gentamicin 0.3% ophth. ointment,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,29.0,2.0,Appl:29,1.0,1.0,1.0
+antibiotic,input,1846,Gentamicin 0.3% ophth. soln,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,263.0,2.0,DROP:119,1.0,2.0,2.0
+antibiotic,input,1847,Gentamicin 2.5 mg/ml in sodium citrate 4%,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,45.0,3.0,mg:4,12.5,12.5,12.5
+antibiotic,input,1849,Gentamicin intraventricular,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2.0,1.0,,,,
+antibiotic,input,1850,Gentamicin sulfate,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,158.0,57.0,,,,
+antibiotic,input,1900,Imipenem-cilastatin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,90.0,18.0,mg:7,500.0,500.0,500.0
+antibiotic,input,1901,Imipenem-cilastatin *nf*,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3.0,1.0,,,,
+antibiotic,input,1902,Imipenem-cilastatin-relebactam,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,31.0,0.0,,,,
+antibiotic,input,1903,Imipenem-cilastatin-relebactam (recarbrio) *nf*,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,8.0,1.0,mg:5,750.0,750.0,1000.0
+antibiotic,input,1904,Imipenem-cilastatin-relebactam *nf*,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2.0,0.0,,,,
+antibiotic,input,1932,Isoniazid (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,340.0,15.0,mg:45,250.0,250.0,300.0
+antibiotic,input,1951,Levofloxacin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2639.0,341.0,mg:296,250.0,750.0,750.0
+antibiotic,input,1979,Linezolid (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2249.0,228.0,mg:926,600.0,600.0,600.0
+antibiotic,input,1980,Linezolid suspension,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,0.0,,,,
+antibiotic,input,1996,Meropenem (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,11220.0,706.0,mg:5016,500.0,500.0,1000.0
+antibiotic,input,1997,Meropenem desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,13.0,2.0,,,,
+antibiotic,input,1998,Meropenem graded challenge,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3.0,2.0,mg:2,100.0,100.0,100.0
+antibiotic,input,2006,Metronidazole (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,14828.0,643.0,mg:5631,500.0,500.0,500.0
+antibiotic,input,2007,Metronidazole (flagyl),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3923.0,490.0,mg:560,500.0,500.0,500.0
+antibiotic,input,2008,Metronidazole gel 0.75%-vaginal,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3.0,2.0,,,,
+antibiotic,input,2009,Metronidazole topical 1 % gel,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,10.0,0.0,,,,
+antibiotic,input,2025,Moxifloxacin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,48.0,3.0,DROP:1,1.0,1.0,1.0
+antibiotic,input,2037,Nafcillin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1324.0,70.0,mg:404,2000.0,2000.0,2000.0
+antibiotic,input,2038,Nafcillin desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,21.0,2.0,,,,
+antibiotic,input,2085,Penicillin g benzathine,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3.0,0.0,,,,
+antibiotic,input,2086,Penicillin g k desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,,,,
+antibiotic,input,2087,Penicillin g potassium (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,485.0,16.0,units:134,1000000.0,3000000.0,4000000.0
+antibiotic,input,2088,Penicillin v potassium,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,57.0,2.0,mg:3,500.0,500.0,500.0
+antibiotic,input,2100,Piperacillin-tazo graded challenge,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3.0,2.0,mg:2,450.0,450.0,450.0
+antibiotic,input,2101,Piperacillin-tazobactam,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,14344.0,1243.0,mg:5469,2250.0,4500.0,4500.0
+antibiotic,input,2102,Piperacillin-tazobactam na,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,271.0,78.0,,,,
+antibiotic,input,2120,Pyrazinamide (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,158.0,7.0,mg:24,1000.0,1500.0,1500.0
+antibiotic,input,2126,Rifampin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,396.0,26.0,mg:112,300.0,600.0,600.0
+antibiotic,input,2154,Sulfamethoxazole-trimethoprim,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,601.0,69.0,mg:344,80.0,350.0,500.0
+antibiotic,input,2162,Tigecycline (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,110.0,22.0,mg:28,50.0,50.0,86.5
+antibiotic,input,2164,Tobramycin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,153.0,70.0,mg:124,122.3,480.0,715.4
+antibiotic,input,2165,Tobramycin - dosing by pharmacy,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,11.0,7.0,,,,
+antibiotic,input,2166,Tobramycin 0.3% ophth ointment,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,22.0,3.0,Appl:22,1.0,1.0,1.0
+antibiotic,input,2167,Tobramycin 0.3% ophth soln,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,72.0,4.0,DROP:65,1.0,1.0,1.0
+antibiotic,input,2168,Tobramycin 2.5 mg/ml in sodium citrate 4%,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,0.0,,,,
+antibiotic,input,2169,Tobramycin fortified ophth. soln.,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,3.0,0.0,,,,
+antibiotic,input,2170,Tobramycin inhalation soln,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,358.0,15.0,mg:54,300.0,300.0,300.0
+antibiotic,input,2171,Tobramycin sulfate,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,288.0,133.0,,,,
+antibiotic,input,2172,Tobramycin-dexamethasone ophth oint,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,73.0,5.0,Appl:6,1.0,1.0,1.0
+antibiotic,input,2173,Tobramycin-dexamethasone ophth susp,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,55.0,5.0,DROP:14,1.0,1.0,1.0
+antibiotic,input,2175,Trimethoprim,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,26.0,2.0,mg:2,100.0,100.0,100.0
+antibiotic,input,2176,Vancomycin (product),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,29972.0,3719.0,mg:9217,500.0,1000.0,1750.0
+antibiotic,input,2177,Vancomycin (0.5 mg/ml)-heparin (100 units/ml) lock,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,10.0,0.0,,,,
+antibiotic,input,2178,Vancomycin (2 mg/ml)-heparin (10 units/ml) lock *standard*,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,9.0,0.0,,,,
+antibiotic,input,2179,Vancomycin (bulk),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,0.0,,,,
+antibiotic,input,2180,Vancomycin 14mg/ml ophth soln,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,31.0,2.0,DROP:28,1.0,1.0,1.0
+antibiotic,input,2182,Vancomycin 25mg/ml ophth soln,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,56.0,3.0,DROP:36,1.0,1.0,1.0
+antibiotic,input,2184,Vancomycin desensitization,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,5.0,0.0,,,,
+antibiotic,input,2185,Vancomycin enema,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,262.0,51.0,mg:141,500.0,500.0,500.0
+antibiotic,input,2187,Vancomycin for nasal inhalation,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,0.0,,,,
+antibiotic,input,2188,"Vancomycin in sodium citrate 4%,",merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,8.0,1.0,mg:5,25.0,25.0,25.0
+antibiotic,input,2189,Vancomycin intrathecal,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,5.0,2.0,mg:1,10.0,10.0,10.0
+antibiotic,input,2190,Vancomycin oral liquid,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,10789.0,341.0,mg:3631,125.0,125.0,500.0
+antibiotic,input,2191,Vancomycin – pharmacy to dose (id consult only),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,41.0,11.0,,,,
+antibiotic,input,2192,Vancomycin – pharmacy to dose (id consult or icu only),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,2.0,0.0,,,,
+antibiotic,input,2193,Vancomycin-heparin lock,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,8.0,0.0,,,,
+antibiotic,input,2194,Vancomycin-heparin lock (for hd/pheresis catheters),merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1.0,1.0,mg:1,12.5,12.5,12.5
+antibiotic,input,5150,Cephalexin,merge,Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락,active_flag,1201.0,22.0,mg:53,380.0,500.0,500.0
+urine,output,2317,Urine via Foley,merge,SOFA 신장 (urine output); KDIGO; Hyland 2020. PDF p.8: irrigant는 차감,output_volume,475113.0,5923.0,mL:474371,0.0,80.0,600.0
+urine,output,2318,Voided urine,merge,SOFA 신장 (urine output); KDIGO; Hyland 2020. PDF p.8: irrigant는 차감,output_volume,29019.0,2683.0,mL:28931,0.0,250.0,900.0
+urine,output,2319,Condom catheter urine,merge,SOFA 신장 (urine output); KDIGO; Hyland 2020. PDF p.8: irrigant는 차감,output_volume,11443.0,542.0,mL:11438,0.0,200.0,1000.0
+urine,output,2323,Straight catheter urine,merge,SOFA 신장 (urine output); KDIGO; Hyland 2020. PDF p.8: irrigant는 차감,output_volume,3340.0,662.0,mL:3330,0.0,500.0,1350.0
+urine,output,2372,Urine output (OR),merge,SOFA 신장 (urine output); KDIGO; Hyland 2020. PDF p.8: irrigant는 차감,output_volume,2442.0,2020.0,mL:2365,0.0,350.0,2200.0
+urine,output,2377,GU irrigation volume IN,merge,SOFA 신장 (urine output); KDIGO; Hyland 2020. PDF p.8: irrigant는 차감,output_volume,549.0,81.0,mL:549,10.0,2700.0,4404.0
+urine,output,2378,GU irrigant + urine volume OUT,merge,SOFA 신장 (urine output); KDIGO; Hyland 2020. PDF p.8: irrigant는 차감,output_volume,558.0,79.0,mL:558,0.0,2400.0,5943.0
+invasive_ventilation,procedure,2460,Invasive mechanical ventilation,single item,SOFA 호흡 (기계환기); 진정·양압은 혈압에 영향,interval_flag,4440.0,3854.0,,1.0,1.0,1.0
+noninvasive_ventilation,procedure,2461,NIV (non-invasive ventilation),single item,호흡 보조,interval_flag,426.0,347.0,,1.0,1.0,1.0
+rrt,procedure,2428,HD (hemodialysis),merge,SOFA/KDIGO 신대체요법; 투석 중 저혈압,interval_flag,793.0,384.0,,1.0,1.0,1.0
+rrt,procedure,2462,CRRT (continuous renal replacement therapy),merge,SOFA/KDIGO 신대체요법; 투석 중 저혈압,interval_flag,917.0,381.0,,1.0,1.0,1.0
+rrt,procedure,2551,Hemodialysis treatment,merge,SOFA/KDIGO 신대체요법; 투석 중 저혈압,interval_flag,802.0,168.0,,,,
+blood_culture,procedure,2218,"Blood Culture, Routine (BLOOD CULTURE)",merge,Sepsis-3 suspected infection (culture + antibiotic),point_event,37484.0,3195.0,,,,
+blood_culture,procedure,2414,Blood culture collected,merge,Sepsis-3 suspected infection (culture + antibiotic),point_event,3631.0,1680.0,,1.0,1.0,1.0

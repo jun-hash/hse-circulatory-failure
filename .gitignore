@@ -1,0 +1,23 @@
+dataset
+practice_reference
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+output/_smoke/
+output/cache/
+output/models/
+*.parquet
+!output/**/*summary*.parquet
+.DS_Store
+submission*.zip
+slides/node_modules/
+slides/render/
+slides/package-lock.json
+
+# 공개 저장소에서 제외: 수업 자료(저작권), 환자 단위 결과(과제 데이터 원본에서 파생)
+docs/*.pdf
+output/splits/patient_splits.csv
+output/phenotyping/assignments.csv
+output/phenotyping_cf/assignments.csv
+output/rl/dose_difference_by_stay.csv

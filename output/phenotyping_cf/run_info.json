@@ -1,0 +1,16 @@
+{
+  "k":4,
+  "n_stays":2491,
+  "silhouette":{
+    "train":0.1214732276,
+    "validation":0.1206185474,
+    "test":0.1179605631
+  },
+  "ari_bootstrap_median":0.7713332346,
+  "names":{
+    "C1":"Mild, urine preserved",
+    "C2":"Cardiorenal hypotension",
+    "C3":"Liver–coagulopathy",
+    "C4":"Severe metabolic shock"
+  }
+}
