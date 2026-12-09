@@ -1,0 +1,13 @@
+{
+  "events": 11586946,
+  "grid": 958110,
+  "states": 958110,
+  "labels": 958110,
+  "concepts": 41,
+  "duplicate_grid_keys": 0,
+  "eligible_after_onset": 0,
+  "wrong_positive_window": 0,
+  "fully_missing_weight_stays": 152,
+  "fully_missing_weight_with_weight_based_drug": 1,
+  "imputed_weight_bins": 19891
+}

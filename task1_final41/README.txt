@@ -1,0 +1,1 @@
+Task1_결과요약.md에서 시작하세요. data에는 전처리 결과 4종과 환자 기본정보 static.parquet가 있습니다. grid와 labels는 stay_id, timestamp로 연결하세요. splits/patient_splits.csv의 환자 분할을 사용하세요. states는 라벨 판정 확인용입니다. 전처리를 처음부터 재실행할 때에는 수업 원본 데이터셋 6종과 code/README_Task1.md를 사용하세요.

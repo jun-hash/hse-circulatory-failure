@@ -1,0 +1,201 @@
+{
+  "k": 4,
+  "k_rule": "rule",
+  "n_onset_stays": 2494,
+  "n_analysed": 2491,
+  "n_excluded_short_window": 3,
+  "n_by_split": {
+    "train": 1738,
+    "validation": 409,
+    "test": 344
+  },
+  "silhouette": {
+    "train": 0.11528576255922252,
+    "validation": 0.11621730058199713,
+    "test": 0.10969836283692251
+  },
+  "proportion_all": {
+    "P1 Mild, preserved organ function": 0.5022,
+    "P2 Renal-dysfunction hypotension": 0.2497,
+    "P3 Liver-coagulopathy": 0.0915,
+    "P4 Severe metabolic shock": 0.1566
+  },
+  "proportion_by_split": {
+    "train": {
+      "P1 Mild, preserved organ function": 0.5,
+      "P2 Renal-dysfunction hypotension": 0.2486,
+      "P3 Liver-coagulopathy": 0.0915,
+      "P4 Severe metabolic shock": 0.16
+    },
+    "validation": {
+      "P1 Mild, preserved organ function": 0.4988,
+      "P2 Renal-dysfunction hypotension": 0.2567,
+      "P3 Liver-coagulopathy": 0.0807,
+      "P4 Severe metabolic shock": 0.1638
+    },
+    "test": {
+      "P1 Mild, preserved organ function": 0.5174,
+      "P2 Renal-dysfunction hypotension": 0.2471,
+      "P3 Liver-coagulopathy": 0.1047,
+      "P4 Severe metabolic shock": 0.1308
+    }
+  },
+  "bootstrap_ari_median": 0.7766943667821524,
+  "bootstrap_ari_p10": 0.47308521295553796,
+  "seed_ari_median": 0.5889970468100243,
+  "refit_ari": {
+    "validation": 0.4161306137036796,
+    "test": 0.48682421314115976
+  },
+  "names": [
+    "P1 Mild, preserved organ function",
+    "P2 Renal-dysfunction hypotension",
+    "P3 Liver-coagulopathy",
+    "P4 Severe metabolic shock"
+  ],
+  "mortality": {
+    "P1 Mild, preserved organ function": {
+      "mortality": 0.1346,
+      "ci_low": 0.1168,
+      "ci_high": 0.1547,
+      "n": 1251
+    },
+    "P2 Renal-dysfunction hypotension": {
+      "mortality": 0.4049,
+      "ci_low": 0.3668,
+      "ci_high": 0.4441,
+      "n": 622
+    },
+    "P3 Liver-coagulopathy": {
+      "mortality": 0.4711,
+      "ci_low": 0.4069,
+      "ci_high": 0.5363,
+      "n": 228
+    },
+    "P4 Severe metabolic shock": {
+      "mortality": 0.5299,
+      "ci_low": 0.48,
+      "ci_high": 0.5792,
+      "n": 390
+    }
+  },
+  "mortality_test": {
+    "P1 Mild, preserved organ function": {
+      "mortality": 0.1299,
+      "ci_low": 0.0882,
+      "ci_high": 0.1874,
+      "n": 178
+    },
+    "P2 Renal-dysfunction hypotension": {
+      "mortality": 0.4167,
+      "ci_low": 0.3171,
+      "ci_high": 0.5235,
+      "n": 85
+    },
+    "P3 Liver-coagulopathy": {
+      "mortality": 0.6286,
+      "ci_low": 0.4634,
+      "ci_high": 0.7683,
+      "n": 36
+    },
+    "P4 Severe metabolic shock": {
+      "mortality": 0.5333,
+      "ci_low": 0.3908,
+      "ci_high": 0.6707,
+      "n": 45
+    }
+  },
+  "mortality_early_window": {
+    "P1 Mild, preserved organ function": {
+      "mortality": 0.2191,
+      "ci_low": 0.2005,
+      "ci_high": 0.239,
+      "n": 1777
+    },
+    "P2 Renal-dysfunction hypotension": {
+      "mortality": 0.4898,
+      "ci_low": 0.4436,
+      "ci_high": 0.5363,
+      "n": 448
+    },
+    "P3 Liver-coagulopathy": {
+      "mortality": null,
+      "ci_low": null,
+      "ci_high": null,
+      "n": 0
+    },
+    "P4 Severe metabolic shock": {
+      "mortality": 0.4659,
+      "ci_low": 0.4067,
+      "ci_high": 0.5261,
+      "n": 266
+    }
+  },
+  "sensitivity_ari": {
+    "Drop features >40% missing (bilirubin_max)": 0.496,
+    "Without age": 0.559,
+    "Gaussian mixture (diag) instead of K-means": 0.273,
+    "Drop correlated duplicates (MAP min, BUN, HCO3)": 0.33,
+    "Early window: 3 h up to onset (no post-onset data)": 0.274,
+    "K-means with k = 3 (vs. chosen k = 4)": 0.774,
+    "K-means with k = 5 (vs. chosen k = 4)": 0.621
+  },
+  "jaccard_by_phenotype": {
+    "Bootstrap refit, median of 50": {
+      "P1 Mild, preserved organ function": 0.884,
+      "P2 Renal-dysfunction hypotension": 0.746,
+      "P3 Liver-coagulopathy": 0.848,
+      "P4 Severe metabolic shock": 0.852
+    },
+    "Drop features >40% missing (bilirubin_max)": {
+      "P1 Mild, preserved organ function": 0.668,
+      "P2 Renal-dysfunction hypotension": 0.623,
+      "P3 Liver-coagulopathy": 0.156,
+      "P4 Severe metabolic shock": 0.755
+    },
+    "Without age": {
+      "P1 Mild, preserved organ function": 0.78,
+      "P2 Renal-dysfunction hypotension": 0.431,
+      "P3 Liver-coagulopathy": 0.302,
+      "P4 Severe metabolic shock": 0.738
+    },
+    "Gaussian mixture (diag) instead of K-means": {
+      "P1 Mild, preserved organ function": 0.527,
+      "P2 Renal-dysfunction hypotension": 0.266,
+      "P3 Liver-coagulopathy": 0.376,
+      "P4 Severe metabolic shock": 0.612
+    },
+    "Drop correlated duplicates (MAP min, BUN, HCO3)": {
+      "P1 Mild, preserved organ function": 0.54,
+      "P2 Renal-dysfunction hypotension": 0.228,
+      "P3 Liver-coagulopathy": 0.749,
+      "P4 Severe metabolic shock": 0.682
+    },
+    "Early window: 3 h up to onset (no post-onset data)": {
+      "P1 Mild, preserved organ function": 0.573,
+      "P2 Renal-dysfunction hypotension": 0.341,
+      "P3 Liver-coagulopathy": 0.209,
+      "P4 Severe metabolic shock": 0.396
+    },
+    "K-means with k = 3 (vs. chosen k = 4)": {
+      "P1 Mild, preserved organ function": 0.918,
+      "P2 Renal-dysfunction hypotension": 0.661,
+      "P3 Liver-coagulopathy": 0.212,
+      "P4 Severe metabolic shock": 0.847
+    },
+    "K-means with k = 5 (vs. chosen k = 4)": {
+      "P1 Mild, preserved organ function": 0.722,
+      "P2 Renal-dysfunction hypotension": 0.775,
+      "P3 Liver-coagulopathy": 0.948,
+      "P4 Severe metabolic shock": 0.782
+    }
+  },
+  "high_missing_features": [
+    "bilirubin_max"
+  ],
+  "config": {
+    "window_hours": 12,
+    "min_bins": 6,
+    "seed": 383
+  }
+}

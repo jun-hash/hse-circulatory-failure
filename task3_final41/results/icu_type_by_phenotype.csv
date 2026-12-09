@@ -1,0 +1,5 @@
+﻿phenotype,cardio,med_surg,medical,neuro,other,surg_trauma
+"P1 Mild, preserved organ function",0.564,0.104,0.14,0.024,0.002,0.165
+P2 Renal-dysfunction hypotension,0.336,0.151,0.301,0.021,0.008,0.183
+P3 Liver-coagulopathy,0.079,0.101,0.518,0.0,0.004,0.298
+P4 Severe metabolic shock,0.272,0.113,0.323,0.013,0.003,0.277

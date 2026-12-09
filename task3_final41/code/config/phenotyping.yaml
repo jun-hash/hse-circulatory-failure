@@ -1,0 +1,69 @@
+# Task 3 표현형 분석 설정. 숫자 상수는 코드가 아니라 여기에 둔다 (Task 1 config 규칙과 같음).
+# 근거: 가이드라인 Task 3 ("the first 12 hours after condition onset" 예시, silhouette·군집 비율·안정성 보고),
+#       Seymour et al. 2019 JAMA (sepsis phenotypes, K-means)
+
+seed: 383                       # config/task.yaml 과 같은 seed
+
+cohort:
+  anchor: first_onset           # labels.parquet 의 첫 순환부전 발생 시각 (시간 칸 종료 시각)
+  window_hours: 12              # onset 칸 포함 이후 12칸 [onset, onset + 12h)
+  min_bins: 6                   # 창 안에 6칸(6시간) 미만이면 제외 (조기 퇴실·사망)
+
+features:                       # grid 열 → stay별 요약. 생리 변수만 (치료 강도·결과는 넣지 않음)
+  heart_rate_mean:  {column: heart_rate,  how: mean, label: "Heart rate, mean"}
+  map_mean:         {column: map,         how: mean, label: "MAP, mean"}
+  map_min:          {column: map,         how: min,  label: "MAP, min"}
+  resp_rate_mean:   {column: resp_rate,   how: mean, label: "Resp. rate, mean"}
+  spo2_min:         {column: spo2,        how: min,  label: "SpO2, min"}
+  temperature_max:  {column: temperature, how: max,  label: "Temperature, max"}
+  lactate_max:      {column: lactate,     how: max,  label: "Lactate, max"}
+  ph_min:           {column: ph,          how: min,  label: "pH, min"}
+  bicarbonate_min:  {column: bicarbonate, how: min,  label: "Bicarbonate, min"}
+  creatinine_max:   {column: creatinine,  how: max,  label: "Creatinine, max"}
+  bun_max:          {column: bun,         how: max,  label: "BUN, max"}
+  urine_rate:       {column: urine_ml,    how: mean, label: "Urine output, mL/h"}   # 기록된 시간 칸의 평균 (무기록 칸은 결측)
+  bilirubin_max:    {column: bilirubin,   how: max,  label: "Bilirubin, max"}
+  platelets_min:    {column: platelets,   how: min,  label: "Platelets, min"}
+  wbc_max:          {column: wbc,         how: max,  label: "WBC, max"}
+  hemoglobin_min:   {column: hemoglobin,  how: min,  label: "Hemoglobin, min"}
+  pf_ratio_min:     {column: pf_ratio,    how: min,  label: "PaO2/FiO2, min"}
+static_features:
+  age: "Age"
+log_features: [lactate_max, creatinine_max, bun_max, urine_rate, bilirubin_max, wbc_max]   # 오른쪽으로 치우친 변수 → log1p
+
+preprocessing:                  # 모두 train 환자로만 fit
+  impute: train_median
+  scale: train_zscore
+  clip_z: 4
+
+clustering:
+  model: kmeans
+  k_range: [2, 8]
+  n_init_select: 20
+  n_init_final: 50
+  rule:                         # 분석 전에 고정한 k 선택 규칙
+    min_k: 3                    # k = 2 는 경증/중증 이분이라 임상적으로 덜 유용
+    min_cluster_share: 0.05
+    min_bootstrap_ari: 0.75
+    choose: max_silhouette      # 위 조건을 통과한 k 중 train silhouette 최대
+
+stability:
+  bootstrap_select: 20          # k 선택 단계 bootstrap 횟수
+  bootstrap_final: 50           # 최종 k 의 bootstrap 횟수
+  seed_runs: 20                 # n_init = 1 무작위 시작점 반복
+
+sensitivity:                    # 같은 k 로 다시 묶어 주 분석과 비교 (ARI + 유형별 Jaccard)
+  drop_missing_above_pct: 40    # train 결측률이 이보다 높은 변수 제외
+  drop_correlated: [map_min, bun_max, bicarbonate_min]
+  early_window_hours: 3         # onset 칸과 직전 2칸만 (발생 후 정보 없이)
+  compare_k: [-1, 1]            # 선택 k ± 1
+
+naming:                         # 군집 중심 z값으로 이름을 붙이는 규칙 (결과 변수는 쓰지 않음). 위에서부터 처음 맞는 것
+  - {name: "Severe metabolic shock",          all: {lactate_max: [">", 0.8], ph_min: ["<", -0.6]}}
+  - {name: "Renal-dysfunction hypotension",   all: {creatinine_max: [">", 0.6], bun_max: [">", 0.6]}}
+  - {name: "Liver-coagulopathy",              all: {bilirubin_max: [">", 0.8], platelets_min: ["<", -0.4]}}
+  - {name: "Anemic / bleeding",               all: {hemoglobin_min: ["<", -0.7]}}
+  - {name: "Older, mild",                     all: {age: [">", 0.5], lactate_max: ["<", 0.2]}}
+  - {name: "Mild, preserved organ function",  all: {lactate_max: ["<", 0.2], creatinine_max: ["<", 0]}}
+  - {name: "Intermediate",                    all: {}}
+severity_order: {lactate_max: 1, ph_min: -1, map_mean: -1}   # 번호(P1, P2, ...)는 이 점수가 낮은 순

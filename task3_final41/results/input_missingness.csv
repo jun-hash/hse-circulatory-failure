@@ -1,0 +1,19 @@
+﻿feature,label,missing_%_all,missing_%_train
+heart_rate_mean,"Heart rate, mean",0.0,0.0
+map_mean,"MAP, mean",0.9,1.0
+map_min,"MAP, min",0.9,1.0
+resp_rate_mean,"Resp. rate, mean",0.2,0.0
+spo2_min,"SpO2, min",0.2,0.1
+temperature_max,"Temperature, max",10.8,10.9
+lactate_max,"Lactate, max",0.6,0.5
+ph_min,"pH, min",17.6,17.9
+bicarbonate_min,"Bicarbonate, min",1.0,1.2
+creatinine_max,"Creatinine, max",1.0,1.2
+bun_max,"BUN, max",1.0,1.2
+urine_rate,"Urine output, mL/h",6.7,7.0
+bilirubin_max,"Bilirubin, max",41.3,41.8
+platelets_min,"Platelets, min",1.9,2.1
+wbc_max,"WBC, max",1.8,2.0
+hemoglobin_min,"Hemoglobin, min",1.6,1.8
+pf_ratio_min,"PaO2/FiO2, min",22.9,23.1
+age,Age,0.0,0.0
