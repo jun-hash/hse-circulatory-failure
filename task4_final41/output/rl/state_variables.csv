@@ -1,0 +1,23 @@
+variable,block_summary,missing_before_imputation_train
+heart_rate,mean,5.246864998163597e-05
+map,mean,0.005666614198016685
+sbp,mean,0.0007345610997429036
+resp_rate,mean,0.00041974919985308777
+spo2,mean,0.0016265281494307151
+temperature,mean,0.08101159557164594
+gcs_motor,mean,0.008447452647043392
+lactate,last,0.011280759746051734
+creatinine,last,0.012225195445721182
+bun,last,0.012330132745684454
+platelets,last,0.014061598195078441
+bilirubin,last,0.37331444461933994
+wbc,last,0.013641848995225353
+hemoglobin,last,0.012802350595519178
+bicarbonate,last,0.012225195445721182
+ph,last,0.15378561309617503
+pf_ratio,last,0.20237158297916993
+urine_ml,sum,0.13557899155254735
+invasive_ventilation,max,0.01600293824439897
+shock_index,mean,0.0007345610997429036
+prev_fluid_ml,previous block dose,0.0
+prev_ne_eq,previous block dose,0.0

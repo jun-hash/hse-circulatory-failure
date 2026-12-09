@@ -1,0 +1,99 @@
+{
+  "source": "Task 1 final41 (team folder HSE_Task1/data): grid, labels, static, patient_splits",
+  "cohort_trajectories": 2334,
+  "cohort_patients": 2078,
+  "trajectories_by_split": {
+    "test": 328,
+    "train": 1620,
+    "validation": 386
+  },
+  "transitions": 27572,
+  "train_transitions": 19059,
+  "mortality_cohort": 0.28363324764353043,
+  "decision_interval_hours": 4,
+  "window": "[onset-4h, onset+48h] within ICU stay",
+  "states": 100,
+  "terminal_states": [
+    "survived to hospital discharge",
+    "in-hospital death"
+  ],
+  "state_variables": [
+    "heart_rate",
+    "map",
+    "sbp",
+    "resp_rate",
+    "spo2",
+    "temperature",
+    "gcs_motor",
+    "lactate",
+    "creatinine",
+    "bun",
+    "platelets",
+    "bilirubin",
+    "wbc",
+    "hemoglobin",
+    "bicarbonate",
+    "ph",
+    "pf_ratio",
+    "urine_ml",
+    "invasive_ventilation",
+    "shock_index",
+    "prev_fluid_ml",
+    "prev_ne_eq"
+  ],
+  "actions": 25,
+  "fluid_bin_edges_ml_per_4h": [
+    42.1,
+    168.0,
+    541.4
+  ],
+  "ne_eq_bin_edges_mcg_kg_min": [
+    0.057,
+    0.13,
+    0.288
+  ],
+  "reward": "terminal +100 survival / -100 in-hospital death, 0 otherwise",
+  "gamma": 0.99,
+  "min_action_count": 5,
+  "supported_state_actions": 971,
+  "share_of_clinician_decisions_supported": {
+    "train": 0.9024083110341571,
+    "validation": 0.8606324972737186,
+    "test": 0.8467413441955194
+  },
+  "solver": "policy iteration on the empirical MDP",
+  "selected_tau": 25.0,
+  "observed_return": {
+    "validation": 42.20451258372521,
+    "test": 37.08701323726921
+  },
+  "test_selected_policy": {
+    "wis": 24.671089525677452,
+    "wis_lo": -0.14195698958748018,
+    "wis_hi": 52.2075948098414,
+    "ess": 47.51602172951686,
+    "wdr": 20.532803651419915,
+    "wdr_lo": -6.617637250915471,
+    "wdr_hi": 48.3973483058787,
+    "prob_of_clinician_action": 0.14329145703611845
+  },
+  "test_greedy_policy": {
+    "wis": 88.63784092955346,
+    "wis_lo": -87.52741565974027,
+    "wis_hi": 96.02299216514822,
+    "ess": 1.0000464978773127,
+    "wdr": 139.18901237022766,
+    "wdr_lo": -68.90426929951106,
+    "wdr_hi": 139.95143901435233
+  },
+  "agreement_test": {
+    "decisions": 3928.0,
+    "exact_action": 0.07561099796334013,
+    "fluid_bin": 0.2629837067209776,
+    "vaso_bin": 0.32331975560081466,
+    "ai_more_vaso": 0.32866598778004075,
+    "ai_less_vaso": 0.3480142566191446,
+    "ai_more_fluid": 0.34394093686354377,
+    "ai_less_fluid": 0.39307535641547864
+  }
+}
