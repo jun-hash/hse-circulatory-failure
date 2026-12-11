@@ -1,0 +1,10 @@
+{
+  "seed": 383,
+  "ratios": [
+    0.7,
+    0.15,
+    0.15
+  ],
+  "n_subjects": 4000,
+  "subjects_hash": "44a5281ba25c322f"
+}

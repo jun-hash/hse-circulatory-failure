@@ -1,0 +1,31 @@
+{
+  "assigned_stays": 2491,
+  "duplicate_stays": 0,
+  "phenotype_id_out_of_range": 0,
+  "split_mismatch": 0,
+  "subjects_in_multiple_splits": 0,
+  "cohort_recount_matches": true,
+  "onset_stays": 2494,
+  "excluded_short_window": 3,
+  "train_median_matches_saved": true,
+  "features_where_all_data_median_differs": 7,
+  "refit_ari_vs_saved": 1.0,
+  "chosen_k_follows_rule": true,
+  "silhouette_recomputed": {
+    "train": 0.1153,
+    "validation": 0.1162,
+    "test": 0.1097
+  },
+  "silhouette_matches_run_info": true,
+  "proportions_sum_to_one": true,
+  "death_record_conflict_excluded": 18,
+  "mortality_recomputed": {
+    "P1 Mild, preserved organ function": 0.1346,
+    "P2 Renal-dysfunction hypotension": 0.4049,
+    "P3 Liver-coagulopathy": 0.4711,
+    "P4 Severe metabolic shock": 0.5299
+  },
+  "mortality_matches_run_info": true,
+  "no_treatment_or_outcome_inputs": true,
+  "all_passed": true
+}

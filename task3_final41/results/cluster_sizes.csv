@@ -1,0 +1,5 @@
+﻿phenotype,train,validation,test,all,share_all
+"P1 Mild, preserved organ function",869,204,178,1251,0.5022
+P2 Renal-dysfunction hypotension,432,105,85,622,0.2497
+P3 Liver-coagulopathy,159,33,36,228,0.0915
+P4 Severe metabolic shock,278,67,45,390,0.1566

@@ -1,0 +1,15 @@
+# 라벨 규칙 (스펙 §2.2–2.3). 근거: Hyland et al. 2020 Nat Med, Methods "Circulatory state annotation"
+circulatory_failure:
+  # 2 = 기준 미충족이면 정상 (주 분석). 3 = Hyland 원문 (부분 충족은 판단 불가) → 민감도 분석.
+  # 3-state는 양성 시점 620개(0.24%)만 남아 학습 불가: MIMIC lactate 측정 간격 중앙값 5.3h로 HiRID보다 성김
+  states: 2
+  lactate_threshold: 2.0         # mmol/L, lactate ≥ 2
+  map_max: 65                    # mmHg, MAP ≤ 65
+  vasoactive_min_minutes: 30     # 1시간 칸 중 ≥30분 승압제·강심제 (원문 45분 창 중 30분의 1h 근사)
+  map_carry_hours: 2             # 칸에 MAP 실측이 없으면 직전 2칸 실측까지만 사용 (MAP 측정 간격 p90 = 1h)
+  interp_max_gap_hours: 6        # 임계값을 넘나드는 두 측정의 선형 보간 최대 간격
+  abnormal_fill_hours: 3         # 비정상 lactate의 앞뒤 fill 최대 시간
+horizon_hours: 8                 # 8시간 뒤까지 발병 예측 (Hyland 2020)
+incident_only: true              # 첫 onset만, onset 이후 시점 제외
+include_current: false
+min_hours_in_stay: 1

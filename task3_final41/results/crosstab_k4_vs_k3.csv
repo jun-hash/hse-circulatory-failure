@@ -1,0 +1,7 @@
+﻿phenotype,0,1,2
+"P1 Mild, preserved organ function",21.0,4.0,1226.0
+P2 Renal-dysfunction hypotension,537.0,31.0,54.0
+P3 Liver-coagulopathy,167.0,32.0,29.0
+P4 Severe metabolic shock,2.0,387.0,1.0
+mortality_%,41.3,54.2,14.6
+share_%,29.2,18.2,52.6

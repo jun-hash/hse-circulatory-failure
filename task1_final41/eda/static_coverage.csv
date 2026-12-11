@@ -1,0 +1,14 @@
+﻿concept,static_column,stays,recorded
+age,age,7340,7340
+gender,gender,7340,7340
+admission_context,admission_type,7340,7340
+admission_context,icu_type,7340,7340
+comorbidity,myocardial_infarction,7340,7337
+comorbidity,congestive_heart_failure,7340,7337
+comorbidity,cerebrovascular_disease,7340,7337
+comorbidity,chronic_pulmonary_disease,7340,7337
+comorbidity,mild_liver_disease,7340,7337
+comorbidity,diabetes_without_complication,7340,7337
+comorbidity,diabetes_with_complication,7340,7337
+comorbidity,renal_disease,7340,7337
+comorbidity,severe_liver_disease,7340,7337

@@ -1,0 +1,157 @@
+# 임상 개념(concept) ↔ itemid 매핑. 이 파일이 itemid 지식의 유일한 출처다 (스펙 §5 S2, §6 C1).
+# 선택 근거 표: output/concept_candidates.csv, docs/decisions.md
+#
+# kind
+#   numeric        observation 수치. 같은 시간 칸 안의 여러 값은 aggregation으로 합침
+#   ordinal_text   observation 텍스트 → 점수 (GCS)
+#   drug_rate      input 연속 주입 약물 (amount / duration). 승압제·강심제
+#   fluid_volume   input 수액·혈액제제 (mL). 시간 칸에 구간 겹침 비율로 배분
+#   active_flag    input 투약 여부만 (항생제)
+#   output_volume  output 배출량 (mL)
+#   interval_flag  procedure 시행 구간
+#   point_event    procedure 시점 이벤트 (배양 채취)
+#   static         static 열
+#
+# ffill_hours: 과거 방향 forward-fill 최대 시간. EDA의 측정 간격(output/eda/measurement_intervals.csv)
+#              중앙값~75퍼센타일을 덮도록 정함. 그 뒤는 결측으로 둔다.
+# bounds: 생리적으로 가능한 범위. 밖이면 set_missing.
+#         근거: Harutyunyan et al. 2019 (MIMIC-III benchmark, Sci Data) variable ranges,
+#               실습 config/concept.yaml, 임상 상식. concept별 근거는 evidence에.
+
+redacted_tokens: ["___"]   # 비식별화로 가려진 lab 값. 결측으로 처리하고 개수를 기록
+
+concepts:
+  # ------------------------------------------------------------------ static (5)
+  age:            {table: static, kind: static, column: age, evidence: "Hyland 2020 static features; 나이는 순환부전·사망 위험의 기본 공변량"}
+  gender:         {table: static, kind: static, column: gender, evidence: "Hyland 2020 static features; subgroup 분석 필수 변수"}
+  admission_context: {table: static, kind: static, columns: [admission_type, icu_type], evidence: "Hyland 2020 (APACHE 진단군·응급 여부); subgroup 분석"}
+  comorbidity:    {table: static, kind: static,
+                   columns: [myocardial_infarction, congestive_heart_failure, cerebrovascular_disease, chronic_pulmonary_disease,
+                             mild_liver_disease, diabetes_without_complication, diabetes_with_complication, renal_disease, severe_liver_disease],
+                   evidence: "Charlson 1987 동반질환; 입원 전 정보라 누수 없음. dx_* 는 입원 중 진단을 포함해 예측 feature에서 제외"}
+
+  # ------------------------------------------------------------------ observation: hemodynamics
+  heart_rate:  {table: observation, kind: numeric, itemids: [2], unit: bpm, bounds: [20, 300], ffill_hours: 4, aggregation: median,
+                evidence: "Hyland 2020 top feature; SIRS/qSOFA 구성"}
+  sbp:         {table: observation, kind: numeric, itemids: [4, 374, 15], invasive: [4, 374], unit: mmHg, bounds: [30, 300], ffill_hours: 4, aggregation: median,
+                evidence: "Hyland 2020; 침습 측정을 우선, 없으면 비침습"}
+  dbp:         {table: observation, kind: numeric, itemids: [5, 375, 16], invasive: [5, 375], unit: mmHg, bounds: [10, 200], ffill_hours: 4, aggregation: median,
+                evidence: "Hyland 2020"}
+  map:         {table: observation, kind: numeric, itemids: [6, 17], invasive: [6], unit: mmHg, bounds: [20, 250], ffill_hours: 4, aggregation: median,
+                evidence: "Hyland 2020 CF 정의 (MAP ≤ 65); Sepsis-3 shock 기준"}
+  # ------------------------------------------------------------------ observation: respiratory / general
+  resp_rate:   {table: observation, kind: numeric, itemids: [19], unit: breaths/min, bounds: [1, 80], ffill_hours: 4, aggregation: median,
+                evidence: "Hyland 2020; qSOFA"}
+  spo2:        {table: observation, kind: numeric, itemids: [26], unit: "%", bounds: [50, 100], ffill_hours: 4, aggregation: median,
+                evidence: "Hyland 2020"}
+  temperature: {table: observation, kind: numeric, itemids: [55, 54], fahrenheit: [54], unit: degC, bounds: [30, 43], ffill_hours: 8, aggregation: median,
+                evidence: "Hyland 2020; SIRS. 54는 °F → °C 변환"}
+  gcs:
+    table: observation
+    kind: ordinal_text
+    ffill_hours: 8
+    aggregation: last
+    components:
+      gcs_eye:    {itemid: 47, map: {"Spontaneously": 4, "To Speech": 3, "To Pain": 2, "No Response": 1}}
+      gcs_verbal: {itemid: 87, map: {"Oriented": 5, "Confused": 4, "Inappropriate Words": 3, "Incomprehensible sounds": 2, "No Response": 1}, not_testable: ["No Response-ETT"]}
+      gcs_motor:  {itemid: 88, map: {"Obeys Commands": 6, "Localizes Pain": 5, "Flex-withdraws": 4, "Abnormal Flexion": 3, "Abnormal extension": 2, "No response": 1}}
+    evidence: "SOFA CNS (Vincent 1996); Hyland 2020. 삽관(ETT) 중 verbal은 평가 불가 → 결측 + 플래그"
+  fio2:        {table: observation, kind: numeric, itemids: [74, 1286], unit: fraction, percent_to_fraction: true, bounds: [0.21, 1.0], ffill_hours: 8, aggregation: median,
+                evidence: "SOFA 호흡 (P/F ratio); 단위 통일 후 허용 범위 밖의 값을 결측 처리"}
+  weight:      {table: observation, kind: numeric, itemids: [3020, 3021, 257, 2558], lbs: [3021], priority: [3020, 3021, 257, 2558], unit: kg, bounds: [20, 400],
+                ffill_hours: 100000, aggregation: median,
+                evidence: "Komorowski 2018 (체중 보정 용량); NE-eq mcg/kg/min 계산에 필수"}
+  # ------------------------------------------------------------------ observation: labs
+  lactate:     {table: observation, kind: numeric, itemids: [391, 1271, 1274, 1270, 1272, 1273], unit: mmol/L, bounds: [0.1, 30], ffill_hours: 12, aggregation: max,
+                evidence: "Hyland 2020 CF 정의 (lactate ≥ 2, arterial + venous); Sepsis-3 septic shock. 같은 칸에 여러 값이면 최댓값(보수적)"}
+  creatinine:  {table: observation, kind: numeric, itemids: [39, 1377], unit: mg/dL, bounds: [0.1, 25], ffill_hours: 24, aggregation: median,
+                evidence: "SOFA 신장; KDIGO; 39와 1377은 같은 혈청 creatinine (PDF p.4 예시)"}
+  bun:         {table: observation, kind: numeric, itemids: [378, 1404], unit: mg/dL, bounds: [1, 300], ffill_hours: 24, aggregation: median,
+                evidence: "Hyland 2020; 신기능"}
+  platelets:   {table: observation, kind: numeric, itemids: [495, 1441], unit: K/uL, bounds: [1, 2000], ffill_hours: 24, aggregation: median,
+                evidence: "SOFA 응고"}
+  bilirubin:   {table: observation, kind: numeric, itemids: [398, 1364], unit: mg/dL, bounds: [0.05, 80], ffill_hours: 24, aggregation: median,
+                evidence: "SOFA 간"}
+  wbc:         {table: observation, kind: numeric, itemids: [32, 1452], unit: K/uL, bounds: [0.05, 300], ffill_hours: 24, aggregation: median,
+                evidence: "SIRS; Hyland 2020"}
+  hemoglobin:  {table: observation, kind: numeric, itemids: [22, 1430], unit: g/dL, bounds: [2, 25], ffill_hours: 24, aggregation: median,
+                evidence: "산소 운반; 출혈성 쇼크"}
+  potassium:   {table: observation, kind: numeric, itemids: [489, 1395], unit: mEq/L, bounds: [1.5, 10], ffill_hours: 24, aggregation: median,
+                evidence: "Hyland 2020; 부정맥 위험"}
+  bicarbonate: {table: observation, kind: numeric, itemids: [490, 1361], unit: mEq/L, bounds: [2, 60], ffill_hours: 24, aggregation: median,
+                evidence: "대사성 산증 (조직 저관류)"}
+  glucose:     {table: observation, kind: numeric, itemids: [40, 1385, 2948], unit: mg/dL, bounds: [20, 1500], ffill_hours: 12, aggregation: median,
+                evidence: "Hyland 2020; 스트레스 고혈당"}
+  ph:          {table: observation, kind: numeric, itemids: [72, 1306], unit: pH, bounds: [6.7, 7.9], ffill_hours: 12, aggregation: median,
+                evidence: "Hyland 2020 (arterial pH); 조직 저관류"}
+  pao2:        {table: observation, kind: numeric, itemids: [20, 1311], unit: mmHg, bounds: [20, 700], ffill_hours: 12, aggregation: median,
+                evidence: "SOFA 호흡 (P/F ratio); arterial만"}
+
+  # ------------------------------------------------------------------ input (6)
+  vasopressor:
+    table: input
+    kind: drug_rate
+    members:
+      norepinephrine: {itemids: [970], unit: mg, ne_factor: 1.0}
+      epinephrine:    {itemids: [953], unit: mg, ne_factor: 1.0}
+      dopamine:       {itemids: [962], unit: mg, ne_factor: 0.01}
+      phenylephrine:  {itemids: [966, 1211, 1212], unit: mg, ne_factor: 0.1}
+      vasopressin:    {itemids: [979], unit: units, ne_factor: 2.5}
+    max_ne_eq: 5.0          # mcg/kg/min, 이보다 크면 rate outlier
+    evidence: "Hyland 2020 (vasoactive drugs); NE-equivalent 계수 Goradia et al. 2021 J Crit Care scoping review (epinephrine 1, dopamine 0.01, phenylephrine 0.1, vasopressin 2.5 per U/min); Komorowski 2018 MDP action"
+    excluded_itemids: {"2065, 1794, 1790, 2089, 2195": "'(product)' 처방 계열 기록. unit 결측이라 용량 계산 불가, 같은 주입의 중복 문서화 가능성"}
+  inotrope:
+    table: input
+    kind: drug_rate
+    members:
+      dobutamine: {itemids: [961], unit: mg}
+      milrinone:  {itemids: [971], unit: mg}
+    evidence: "Hyland 2020 CF 정의 (vasoactive/inotropic drugs)"
+  crystalloid:
+    table: input
+    kind: fluid_volume
+    description_tag: "crystalloid fluid"
+    exclude_tags: ["catheter flush solution", "catheter or extracorporeal circuit use", "flush"]
+    unit: mL
+    max_rate_ml_per_h: 5000
+    evidence: "Komorowski 2018 (IV fluid action); SSC 2021 초기 30 mL/kg 수액"
+  colloid:
+    table: input
+    kind: fluid_volume
+    description_tag: "colloid fluid"
+    unit: mL
+    max_rate_ml_per_h: 2000
+    evidence: "Komorowski 2018 (IV fluid); 알부민"
+  rbc_transfusion:
+    table: input
+    kind: fluid_volume
+    itemids: [996, 1116]
+    unit: mL
+    max_rate_ml_per_h: 2000
+    evidence: "출혈·빈혈 교정; 순환 용적"
+  antibiotic:
+    table: input
+    kind: active_flag
+    description_tag: "antibiotic"
+    active_hours: 24
+    evidence: "Sepsis-3 suspected infection (Singer 2016); 패혈성 쇼크 맥락"
+
+  # ------------------------------------------------------------------ output (1)
+  urine:
+    table: output
+    kind: output_volume
+    itemids: [2317, 2318, 2319, 2323, 2372]
+    irrigant: {out_itemid: 2378, in_itemid: 2377}   # (urine + irrigant OUT) − irrigant IN
+    unit: mL
+    bounds: [0, 3000]          # 한 기록당
+    evidence: "SOFA 신장 (urine output); KDIGO; Hyland 2020. PDF p.8: irrigant는 차감"
+
+  # ------------------------------------------------------------------ procedure (4)
+  invasive_ventilation: {table: procedure, kind: interval_flag, itemids: [2460], evidence: "SOFA 호흡 (기계환기); 진정·양압은 혈압에 영향"}
+  rrt:                  {table: procedure, kind: interval_flag, itemids: [2428, 2462, 2551], evidence: "SOFA/KDIGO 신대체요법; 투석 중 저혈압"}
+  blood_culture:        {table: procedure, kind: point_event, itemids: [2218, 2414], active_hours: 24, evidence: "Sepsis-3 suspected infection (culture + antibiotic)"}
+  anion_gap: {table: observation, kind: numeric, itemids: [469, 1359, 1561], bounds: [0, 50], unit: mEq/L, aggregation: median, ffill_hours: 12, evidence: "대사성 산증 평가를 보완함.[9]"}
+  base_excess: {table: observation, kind: numeric, itemids: [347, 4043, 4044, 4045, 4046, 4047], bounds: [-30, 30], unit: mEq/L, aggregation: median, ffill_hours: 8, evidence: "대사성 산염기 장애를 평가하는 지표로 Lactate·pH·Bicarbonate를 보완할 수 있음. [9]"}
+  inr: {table: observation, kind: numeric, itemids: [500, 1432, 4574], bounds: [0.5, 15], unit: ratio, aggregation: median, ffill_hours: 24, evidence: "응고 기능 장애를 평가하며 패혈증 유발 응고장애(SIC)의 평가 요소로 활용됨. 감염성 쇼크와 관련된 보조 변수로 추가 검토함. [10]"}
+  albumin: {table: observation, kind: numeric, itemids: [494, 1355, 1576], bounds: [0.5, 6], unit: g/dL, aggregation: median, ffill_hours: 24, evidence: "염증, 모세혈관 투과성 및 전반적 중증 질환 상태와 관련됨. 단독으로 급성 간 기능 장애를 진단하는 지표로 간주하지 않음."}
+  capillary_refill: {table: observation, kind: numeric, itemids: [122, 194], bounds: [0, 1], unit: binary, aggregation: last, ffill_hours: 4, evidence: "말초 조직관류 평가에 활용됨. ESICM(2025)은 모세혈관 재충혈 시간 평가를 권고하며 ANDROMEDA-SHOCK 연구에서도 치료 목표 지표로 사용함."}

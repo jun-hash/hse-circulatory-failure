@@ -1,0 +1,64 @@
+# Task 4 치료 정책 MDP 설정. 숫자 규칙은 코드가 아니라 여기에 둔다 (팀 저장소 config 원칙).
+# 기준 설계: Komorowski et al. 2018 Nat Med "AI Clinician" (수액 x 승압제, 4h, tabular MDP).
+seed: 383
+
+cohort:
+  before_onset_hours: 4          # 첫 순환부전 onset 4시간 전부터
+  after_onset_hours: 48          # onset 48시간 후까지 (ICU 재원 구간과 교집합)
+  one_per_admission: true        # 입원당 첫 onset stay 1개: 원내 사망 보상이 중복되지 않게
+  drop_death_record_conflict: true
+
+mdp:
+  step_hours: 4                  # decision interval (Komorowski 2018)
+  n_states: 100                  # KMeans 상태 수 (train transition 약 1.9만 건 → 상태당 약 190건)
+  n_dose_bins: 5                 # 0 = 무투여, 1-4 = train 비영 값 사분위 → 5 x 5 = 25 action
+  gamma: 0.99
+  terminal_reward: 100.0         # 원내 생존 +100 / 원내 사망 -100, 중간 보상 0
+  min_action_count: 5            # train에서 5회 이상 관측된 (state, action)만 최적화에 허용 (Gottesman 2019)
+  behavior_pseudocount: 0.1      # 의사 정책 추정의 평활 (모든 action에 가상 관측 0.1회)
+  greedy_epsilon: 0.01           # 결정적 AI 정책의 IS 분모 0 방지
+
+# 상태 변수: 4h 블록 요약 방법. sum은 기록이 하나도 없으면 결측(NaN)으로 둔다 (Task 1 원칙: 무기록 != 0).
+state_variables:
+  heart_rate: mean
+  map: mean
+  sbp: mean
+  resp_rate: mean
+  spo2: mean
+  temperature: mean
+  gcs_motor: mean                # gcs_total은 삽관 시 verbal 평가 불가로 창 안 60% 결측 → motor 성분 사용
+  lactate: last
+  creatinine: last
+  bun: last
+  platelets: last
+  bilirubin: last
+  wbc: last
+  hemoglobin: last
+  bicarbonate: last
+  ph: last
+  pf_ratio: last
+  urine_ml: sum
+  invasive_ventilation: max
+  shock_index: mean
+log_variables: [lactate, creatinine, bun, bilirubin, wbc, urine_ml, prev_fluid_ml, prev_ne_eq]
+# 직전 4h 처치량을 상태에 포함 (Komorowski 2018도 직전 투여량을 상태 변수로 사용): 같은 생리 수치라도
+# 이미 받고 있는 치료 강도가 다르면 다른 상태다. 의사 행동을 더 잘 설명해 off-policy 평가의 분산을 줄인다.
+previous_dose_in_state: true
+
+# 의사 정책에서 얼마나 벗어날지 조절하는 정책 계열: pi_tau(a|s) ∝ mu(a|s) * exp(Q(s,a) / tau).
+# tau = inf 는 의사 정책, tau → 0 은 탐욕 정책. validation에서 선택하고 test에는 한 번만 적용한다.
+regularized_policy:
+  taus: [.inf, 400, 200, 100, 50, 25, 10, 5]
+  min_ess_fraction: 0.2          # validation 유효 표본 수가 궤적 수의 20% 이상인 tau 중 가장 작은 값
+
+evaluation:
+  n_bootstrap: 500               # 환자(subject) 단위 복원추출
+  stability_seeds: [383, 384, 385, 386, 387]
+
+# 설계 민감도 (validation에서만 비교). 주 분석은 위 mdp 설정.
+design_sensitivity:
+  - {name: "main (100 states, 5x5, prev dose in state)", n_states: 100, n_dose_bins: 5, previous_dose_in_state: true}
+  - {name: "no prev dose in state", n_states: 100, n_dose_bins: 5, previous_dose_in_state: false}
+  - {name: "50 states", n_states: 50, n_dose_bins: 5, previous_dose_in_state: true}
+  - {name: "200 states", n_states: 200, n_dose_bins: 5, previous_dose_in_state: true}
+  - {name: "3x3 actions", n_states: 100, n_dose_bins: 3, previous_dose_in_state: true}
